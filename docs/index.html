@@ -21,13 +21,16 @@
   <body>
     <main>
       <header class="intro">
-        <h1><span>Where the</span> <span>Ice <em>Lasts</em></span></h1>
+        <h1>
+          <span>Where the</span> <span>Ice <em>Lasts</em></span>
+        </h1>
       </header>
 
       <section aria-label="Daily Arctic sea ice explorer">
         <div class="timeline">
+          <h2 id="selected-date">September 15, 2024</h2>
           <div class="timeline-header">
-            <h2>Daily Arctic timeline</h2>
+            <h3>Daily Arctic timeline</h3>
             <div class="date-controls">
               <button
                 id="previous-date"
@@ -68,69 +71,67 @@
               <span>—</span>
             </div>
             <svg id="temperature-timeline" aria-hidden="true"></svg>
+            <p id="timeline-hint" class="caption">
+              <span class="desktop-hint"
+                >Drag to scrub · Scroll sideways to pan · Ctrl/⌘ + scroll to zoom
+                · Arrow keys to step</span
+              >
+              <span class="touch-hint"
+                >Drag with one finger to scrub · Drag with two fingers to pan ·
+                Pinch to zoom</span
+              >
+            </p>
           </div>
-          <p id="timeline-hint" class="caption">
-            <span class="desktop-hint"
-              >Drag to scrub · Scroll sideways to pan · Ctrl/⌘ + scroll to zoom
-              · Arrow keys to step</span
-            >
-            <span class="touch-hint"
-              >Drag with one finger to scrub · Drag with two fingers to pan ·
-              Pinch to zoom</span
-            >
-          </p>
         </div>
 
-        <div class="map-header">
-          <h2 id="map-date">September 15, 2024</h2>
-          <p>North of 60° N <span>·</span> Daytime observations</p>
-          <button id="retry-map" type="button" hidden>Retry data</button>
-        </div>
         <div class="map-toolbar">
-        <div class="map-controls">
-          <div class="map-slider">
-            <label
-              ><input type="checkbox" id="filter-enabled" disabled />
-              Temperature filter</label
-            >
-            <div class="slider-range">
-              <label for="temperature-cutoff">Below</label>
-              <input
-                id="temperature-cutoff"
-                type="range"
-                min="-50"
-                max="40"
-                step="1"
-                value="-10"
-                disabled
-              />
-              <output id="cutoff-value" for="temperature-cutoff">−10 °C</output>
+          <div class="map-controls">
+            <div class="map-slider">
+              <label
+                ><input type="checkbox" id="filter-enabled" disabled />
+                Temperature filter</label
+              >
+              <div class="slider-range">
+                <label for="temperature-cutoff">Below</label>
+                <input
+                  id="temperature-cutoff"
+                  type="range"
+                  min="-50"
+                  max="40"
+                  step="1"
+                  value="-10"
+                  disabled
+                />
+                <output id="cutoff-value" for="temperature-cutoff"
+                  >−10 °C</output
+                >
+              </div>
+            </div>
+            <div class="map-slider">
+              <label
+                ><input id="lookback-enabled" type="checkbox" /> Earlier-year
+                overlay</label
+              >
+              <div class="slider-range">
+                <label for="lookback-years">Years back</label>
+                <input
+                  id="lookback-years"
+                  type="range"
+                  min="1"
+                  max="26"
+                  step="1"
+                  value="21"
+                  disabled
+                />
+                <output id="lookback-value" for="lookback-years">21</output>
+              </div>
             </div>
           </div>
-          <div class="map-slider">
-            <label
-              ><input id="lookback-enabled" type="checkbox" /> Earlier-year
-              overlay</label
-            >
-            <div class="slider-range">
-              <label for="lookback-years">Years back</label>
-              <input
-                id="lookback-years"
-                type="range"
-                min="1"
-                max="26"
-                step="1"
-                value="21"
-                disabled
-              />
-              <output id="lookback-value" for="lookback-years">21</output>
-            </div>
-          </div>
-        </div>
-        <p id="selected-summary" class="caption">
-          <span id="map-status" role="status">Loading maps…</span>
-          <span id="map-summary" aria-live="polite"></span>
-        </p>
+          <p id="selected-summary" class="caption">
+            <span id="map-status" role="status">Loading maps…</span>
+            <span id="map-summary" aria-live="polite"></span>
+          </p>
+          <button id="retry-map" type="button" hidden>Retry data</button>
         </div>
         <div class="map-grid">
           <figure class="map-panel" id="extent">
@@ -196,7 +197,7 @@
           >
           imagery via
           <a href="https://nasa-gibs.github.io/gibs-api-docs/">NASA GIBS</a>.
-          Coastlines from Natural Earth.
+          Daytime observations, North of 60° N. Coastlines from Natural Earth.
         </p>
         <noscript>Enable JavaScript to use the timeline and maps.</noscript>
       </section>

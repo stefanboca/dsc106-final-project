@@ -13,7 +13,7 @@ const d3 = window.d3;
 const mapSize = 700;
 const center = mapSize / 2;
 const mapRadius = center * southRadius / bounds;
-const mapDate = document.querySelector("#map-date");
+const selectedDateHeading = document.querySelector("#selected-date");
 const timelineStatus = document.querySelector("#timeline-status");
 const retry = document.querySelector("#retry-map");
 const bundledMaps = loadBundledMaps();
@@ -272,6 +272,7 @@ function selectDate(date) {
   mapRequest = controller;
   const day = asDate(date);
   const label = prettyDate(day);
+  selectedDateHeading.textContent = label;
   if (displayedDate) {
     mapStatus.textContent = "";
     loadingTimer = setTimeout(() => {
@@ -320,7 +321,6 @@ function selectDate(date) {
       lookback.setLegend(date, overlay.reference);
       retry.hidden = !overlay.failed;
       displayedDate = date;
-      mapDate.textContent = label;
       mapStatus.textContent = "";
       mapSummary.setDay(rasters, cutoff, archive.days[d3.utcDay.count(minimumDay, day)]);
     } catch {
