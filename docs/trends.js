@@ -73,12 +73,17 @@ export function createTrends(archive) {
   let focus = null;
   let active = null;
   let returnTimer = null;
-  const trend = drawMonthTrend(rows, svg, left, { setPointer, setFocus, releasePoint });
+  let monthSwitchTimer = null;
+  const trend = drawMonthTrend(rows, svg, left, {
+    setPointer, setFocus, lockedPointMonth, releasePoint, delayReturn,
+  });
   const heatmap = drawHeatmap(rows, setPointer, setFocus);
 
   function setPointer(preview) {
     clearTimeout(returnTimer);
+    clearTimeout(monthSwitchTimer);
     returnTimer = null;
+    monthSwitchTimer = null;
     pointer = preview;
     updatePreview();
   }
@@ -89,10 +94,25 @@ export function createTrends(archive) {
     else updatePreview();
   }
 
-  function releasePoint() {
+  function delayReturn(delay) {
+    if (!pointer || returnTimer !== null) return;
+    returnTimer = setTimeout(() => setPointer(null), delay);
+  }
+
+  function lockedPointMonth() {
+    if (pointer?.fromPoint && (pointer.cell || monthSwitchTimer !== null)) return pointer.month;
+    return null;
+  }
+
+  function releasePoint(onMonthUnlock) {
+    if (!pointer?.fromPoint || !pointer.cell) return;
     const { month } = pointer;
-    setPointer({ month });
-    returnTimer = setTimeout(() => setPointer(null), 200);
+    setPointer({ month, fromPoint: true });
+    delayReturn(2000);
+    monthSwitchTimer = setTimeout(() => {
+      monthSwitchTimer = null;
+      onMonthUnlock();
+    }, 1000);
   }
 
   function updatePreview() {
@@ -119,7 +139,9 @@ export function createTrends(archive) {
   }).observe(svg.node());
 }
 
-function drawMonthTrend(rows, svg, left, { setPointer, setFocus, releasePoint }) {
+function drawMonthTrend(rows, svg, left, {
+  setPointer, setFocus, lockedPointMonth, releasePoint, delayReturn,
+}) {
   const top = 12;
   const hitRadius = 11;
   const tooltip = document.querySelector("#trend-tooltip");
@@ -154,14 +176,15 @@ function drawMonthTrend(rows, svg, left, { setPointer, setFocus, releasePoint })
   const medianLabels = svg.append("g").attr("aria-hidden", "true").selectAll("text")
     .data(medians).join("text").attr("class", "trend-median-label")
     .attr("dy", -6).attr("text-anchor", "end").attr("opacity", 0).text("Median");
-  const pointNodes = points.nodes();
-  const pointByCell = new Map(pointNodes.map((point) => [d3.select(point).datum(), point]));
+  const plottedPoints = points.nodes().map((node) => ({ node, cell: d3.select(node).datum() }));
+  const pointByCell = new Map(plottedPoints.map(({ cell, node }) => [cell, node]));
   const line = d3.line().defined((cell) => cell.area !== undefined)
     .x(({ year }) => x(year)).y(({ area }) => y(area));
 
   let active = null;
   let tooltipCell = null;
   let tooltipPoint = null;
+  let pointerPosition = null;
   let hitPoint = null;
   let hitOrigin;
   let right;
@@ -183,46 +206,65 @@ function drawMonthTrend(rows, svg, left, { setPointer, setFocus, releasePoint })
   legendGroup.on("pointerover", (event) => {
     if (event.pointerType === "touch") return;
     const key = event.target.closest(".month-key");
-    setPointer(key ? { month: +key.dataset.month } : null);
-  }).on("pointerleave", () => setPointer(null));
+    if (key) setPointer({ month: +key.dataset.month });
+  }).on("pointerleave", (event) => {
+    if (event.pointerType !== "touch") delayReturn(800);
+  });
 
   svg.on("pointermove", (event) => {
     if (event.pointerType === "touch" || right === undefined) return;
-    const [px, py] = d3.pointer(event, svg.node());
+    pointerPosition = { clientX: event.clientX, clientY: event.clientY };
+    const nearest = nearestPoint(lockedPointMonth());
+    if (nearest === hitPoint) return;
+    if (nearest) previewPoint(nearest);
+    else leavePoint();
+  }).on("pointerleave", () => {
+    pointerPosition = null;
+    if (hitPoint) leavePoint();
+  });
+
+  function nearestPoint(month = null) {
+    if (!pointerPosition) return null;
+    const [px, py] = d3.pointer(pointerPosition, svg.node());
+    if (px < left - hitRadius || px > right + hitRadius ||
+        py < top - hitRadius || py > bottom + hitRadius) return null;
+    // Keep the original hit location usable while the chart zooms around the point.
     let nearest = null;
-    if (px >= left - hitRadius && px <= right + hitRadius &&
-        py >= top - hitRadius && py <= bottom + hitRadius) {
-      // Keep the original hit location usable while the chart zooms around the point.
-      const originDistance = hitPoint ? Math.hypot(px - hitOrigin[0], py - hitOrigin[1]) : Infinity;
-      let distance = hitRadius;
+    let distance = hitRadius;
+    if (hitPoint && (month === null || hitPoint.cell.month === month)) {
+      const originDistance = Math.hypot(px - hitOrigin[0], py - hitOrigin[1]);
       if (originDistance < distance) {
         nearest = hitPoint;
         distance = originDistance;
       }
-      for (const point of pointNodes) {
-        const cy = point.cy.baseVal.value;
-        if (cy < top || cy > bottom) continue;
-        const delta = Math.hypot(px - point.cx.baseVal.value, py - cy);
-        if (delta < distance) {
-          nearest = point;
-          distance = delta;
-        }
+    }
+    for (const point of plottedPoints) {
+      const { node, cell } = point;
+      if (month !== null && cell.month !== month) continue;
+      const cy = node.cy.baseVal.value;
+      if (cy < top || cy > bottom) continue;
+      const delta = Math.hypot(px - node.cx.baseVal.value, py - cy);
+      if (delta < distance) {
+        nearest = point;
+        distance = delta;
       }
     }
-    if (nearest === hitPoint) return;
-    hitPoint = nearest;
-    hitOrigin = [px, py];
-    if (nearest) {
-      const cell = d3.select(nearest).datum();
-      setPointer({ month: cell.month, cell });
-    } else {
-      releasePoint();
-    }
-  }).on("pointerleave", () => {
-    if (!hitPoint) return;
+    return nearest;
+  }
+
+  function previewPoint(point) {
+    hitPoint = point;
+    hitOrigin = d3.pointer(pointerPosition, svg.node());
+    setPointer({ month: point.cell.month, cell: point.cell, fromPoint: true });
+  }
+
+  function leavePoint() {
     hitPoint = null;
-    releasePoint();
-  });
+    releasePoint(() => {
+      const point = nearestPoint();
+      if (point) previewPoint(point);
+    });
+  }
 
   function preview(state) {
     const month = state?.month ?? null;
