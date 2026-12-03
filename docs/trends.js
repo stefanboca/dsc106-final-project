@@ -1,3 +1,5 @@
+import { drawBinnedLegend } from "./binned-legend.js";
+
 const d3 = window.d3;
 const years = d3.range(2002, 2026);
 const months = d3.range(1, 13);
@@ -17,275 +19,367 @@ function summarizeMonths(archive) {
   const first = new Date(archive.first + "T00:00:00Z");
   const groups = d3.group(
     archive.days.flatMap((row, index) => row && Number.isFinite(row[0])
-      ? [{ date: d3.utcDay.offset(first, index), area: row[0], temperature: row[1] }]
+      ? [{ date: d3.utcDay.offset(first, index), area: row[0] }]
       : []),
     ({ date }) => date.getUTCFullYear(),
     ({ date }) => date.getUTCMonth() + 1,
   );
-  const rows = years.map((year) => months.map((month) => {
-    const days = groups.get(year)?.get(month) ?? [];
-    return {
-      year, month, count: days.length,
-      area: d3.median(days, (day) => day.area),
-      temperature: d3.median(days, (day) => day.temperature),
-    };
-  }));
-
-  for (const [index] of months.entries()) {
-    const column = rows.map((row) => row[index]);
-    const baseline = d3.median(column, (cell) => cell.area);
-    for (const cell of column) {
+  return months.map((month) => {
+    const cells = years.map((year) => {
+      const days = groups.get(year)?.get(month) ?? [];
+      return {
+        year, month,
+        area: d3.median(days, (day) => day.area),
+      };
+    });
+    const baseline = d3.median(cells, (cell) => cell.area);
+    for (const cell of cells) {
       cell.anomaly = cell.area === undefined ? undefined : cell.area - baseline;
     }
-  }
-  return rows;
+    return { month, cells, baseline };
+  });
 }
 
-function describe(cell) {
-  const period = `${monthName(monthDate(cell.year, cell.month))} ${cell.year}`;
+function describe(cell, anomaly = false) {
+  const month = nameOfMonth(cell.month);
+  const period = `${month} ${cell.year}`;
   if (cell.area === undefined) return `${period} · No daily area summaries`;
-  return `${period} · ${fixed(cell.area)} million km² · ${cell.count} ${cell.count === 1 ? "day" : "days"}`;
+  const measurement = anomaly
+    ? `${signed(cell.anomaly)} million km² from the ${month} median`
+    : `${fixed(cell.area)} million km²`;
+  return `${period} · ${measurement}`;
 }
 
-function periodMean(data, first, last, measure) {
-  return d3.mean(data.filter(({ year }) => year >= first && year <= last), measure);
+function positionTooltip(tooltip, panel, target) {
+  const gap = 8;
+  const bounds = panel.getBoundingClientRect();
+  const originX = bounds.left + panel.clientLeft;
+  const originY = bounds.top + panel.clientTop;
+  const centered = target.left + (target.width - tooltip.offsetWidth) / 2 - originX;
+  const left = Math.max(gap, Math.min(panel.clientWidth - tooltip.offsetWidth - gap, centered));
+  const above = target.top - tooltip.offsetHeight - gap;
+  const top = above >= gap ? above : target.bottom + gap;
+  tooltip.style.left = `${left}px`;
+  tooltip.style.top = `${top - originY}px`;
 }
 
-function describeChange(data, month) {
-  const name = monthName(monthDate(2002, month));
-  const early = periodMean(data, 2002, 2007, (cell) => cell.area);
-  const recent = periodMean(data, 2020, 2025, (cell) => cell.area);
-  const takeaway = document.querySelector("#monthly-takeaway");
-  takeaway.textContent = "";
-  if (early > 0 && Number.isFinite(recent)) {
-    const change = d3.format(".0%")(Math.abs(recent / early - 1));
-    const direction = recent < early ? "lower" : "higher";
-    takeaway.textContent =
-      `The mean of the yearly ${name} medians was ${change} ${direction} in 2020–2025 (${fixed(recent)} million km²) than in 2002–2007 (${fixed(early)} million km²).`;
+export function createTrends(archive) {
+  const rows = summarizeMonths(archive);
+  const svg = d3.select("#month-trend");
+  const style = getComputedStyle(svg.node());
+  const left = parseFloat(style.getPropertyValue("--trend-start"));
+  const end = parseFloat(style.getPropertyValue("--trend-end"));
+  let pointer = null;
+  let focus = null;
+  let active = null;
+  let returnTimer = null;
+  const trend = drawMonthTrend(rows, svg, left, { setPointer, setFocus, releasePoint });
+  const heatmap = drawHeatmap(rows, setPointer, setFocus);
+
+  function setPointer(preview) {
+    clearTimeout(returnTimer);
+    returnTimer = null;
+    pointer = preview;
+    updatePreview();
   }
 
-  const tempChange = periodMean(data, 2020, 2025, (cell) => cell.temperature) -
-    periodMean(data, 2002, 2007, (cell) => cell.temperature);
-  const context = document.querySelector("#temperature-context");
-  context.textContent = Number.isFinite(tempChange)
-    ? `The same ${name} comparison for temperature gives ${signed(tempChange)} °C among observed ice pixels. The set of pixels with temperature retrievals changes over time, so this is exploratory.`
-    : "";
+  function setFocus(preview) {
+    focus = preview;
+    if (focus && returnTimer !== null) setPointer(null);
+    else updatePreview();
+  }
+
+  function releasePoint() {
+    const { month } = pointer;
+    setPointer({ month });
+    returnTimer = setTimeout(() => setPointer(null), 200);
+  }
+
+  function updatePreview() {
+    const next = pointer ?? focus;
+    if (next?.month === active?.month && next?.cell === active?.cell) return;
+    active = next;
+    trend.preview(active);
+    heatmap.preview(active);
+  }
+
+  const tooltips = document.querySelectorAll(".trend-tooltip");
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") tooltips.forEach((tooltip) => { tooltip.hidden = true; });
+  });
+  new ResizeObserver(([{ contentRect: { width, height } }]) => {
+    if (!width || !height) return;
+    const right = Math.max(left, width - end);
+    const spacing = (right - left) / years.length;
+    const lastIndex = years.length - 1;
+    const intervals = Math.min(lastIndex, Math.max(1, Math.floor(spacing * lastIndex / 40)));
+    const ticks = d3.range(intervals + 1).map((index) => years[Math.round(index * lastIndex / intervals)]);
+    trend.resize(width, height, right, spacing, ticks);
+    heatmap.resize(ticks);
+  }).observe(svg.node());
 }
 
-export function createTrends({ archive, onSelect }) {
-  const rows = summarizeMonths(archive);
-  describeChange(rows.map((row) => row[8]), 9);
-  drawMonthTrend(rows, onSelect);
-  drawHeatmap(rows, onSelect);
-}
-
-function drawMonthTrend(rows, onSelect) {
-  const svg = d3.select("#month-trend");
+function drawMonthTrend(rows, svg, left, { setPointer, setFocus, releasePoint }) {
+  const top = 12;
+  const hitRadius = 11;
+  const tooltip = document.querySelector("#trend-tooltip");
+  const panel = tooltip.closest(".trend-panel");
+  const x = d3.scaleLinear().domain(d3.extent(years));
+  const maxArea = d3.max(rows.flatMap((row) => row.cells), (cell) => cell.area) || 1;
+  const y = d3.scaleLinear().domain([0, maxArea * 1.08]).nice(4);
+  const overviewMax = y.domain()[1];
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const xAxis = svg.append("g").attr("class", "trend-axis");
-  const yAxis = svg.append("g").attr("class", "trend-axis trend-y-axis");
-  const details = document.querySelector("#month-trend-detail");
-  const data = months.map((month) => ({ month, cells: rows.map((row) => row[month - 1]) }));
-  const series = svg.append("g").selectAll("g").data(data).join("g")
+  const yAxis = svg.append("g").attr("class", "trend-axis trend-y-axis")
+    .attr("transform", `translate(${left},0)`);
+  const clip = svg.append("defs").append("clipPath").attr("id", "month-trend-clip")
+    .append("rect").attr("x", left - 4).attr("y", top);
+  const data = rows.map(({ month, cells }) => {
+    const max = d3.max(cells, (cell) => cell.area);
+    return { month, cells, max: max > 0 ? max * 1.08 : overviewMax };
+  });
+  const plot = svg.append("g").attr("clip-path", "url(#month-trend-clip)");
+  const medians = rows.filter(({ baseline }) => baseline !== undefined);
+  const medianLines = plot.append("g").selectAll("line")
+    .data(medians).join("line")
+    .attr("class", "trend-median").attr("x1", left).attr("opacity", 0);
+  const series = plot.selectAll(".trend-series").data(data).join("g")
     .attr("class", "trend-series")
     .attr("data-month", ({ month }) => month)
     .style("--month-color", ({ month }) => monthColors(month));
   const lines = series.append("path").attr("class", "trend-line");
-  const hitLines = series.append("path").attr("class", "trend-line-hit");
-  const points = series.selectAll("g").data(({ cells }) => cells.filter((cell) => cell.area !== undefined))
-    .join("g").attr("class", "trend-point").attr("role", "button")
-    .attr("aria-label", describe).attr("tabindex", -1)
-    .classed("record-low", ({ month, year }) => month === 9 && year === 2012)
-    .on("pointerenter", (_, cell) => { details.textContent = describe(cell); })
-    .on("pointerleave", () => refreshFocus())
-    .on("focus", function(_, cell) {
-      points.attr("tabindex", -1);
-      this.setAttribute("tabindex", 0);
-      focused = this.matches(":focus-visible") ? cell.month : null;
-      refreshFocus();
-      details.textContent = describe(cell);
-    })
-    .on("blur", () => {
-      focused = null;
-      refreshFocus();
-    })
-    .on("click", (_, cell) => onSelect(cell.year, cell.month))
-    .on("keydown", function(event, cell) {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        onSelect(cell.year, cell.month);
-        return;
-      }
-      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[event.key];
-      if (!step) return;
-      event.preventDefault();
-      const acrossYears = event.key === "ArrowLeft" || event.key === "ArrowRight";
-      const peers = points.filter((point) => acrossYears ? point.month === cell.month : point.year === cell.year).nodes();
-      peers[peers.indexOf(this) + step]?.focus();
-    });
-  points.node()?.setAttribute("tabindex", 0);
-  points.append("circle").attr("r", 6).attr("class", "trend-hit");
-  points.append("circle").attr("r", 2).attr("class", "trend-dot");
-  points.append("title").text(describe);
+  const points = series.selectAll("circle").data(({ cells }) => cells.filter((cell) => cell.area !== undefined))
+    .join("circle").attr("class", "trend-dot").attr("r", 3)
+    .classed("record-low", ({ month, year }) => month === 9 && year === 2012);
+  const medianLabels = svg.append("g").attr("aria-hidden", "true").selectAll("text")
+    .data(medians).join("text").attr("class", "trend-median-label")
+    .attr("dy", -6).attr("text-anchor", "end").attr("opacity", 0).text("Median");
+  const pointNodes = points.nodes();
+  const pointByCell = new Map(pointNodes.map((point) => [d3.select(point).datum(), point]));
+  const line = d3.line().defined((cell) => cell.area !== undefined)
+    .x(({ year }) => x(year)).y(({ area }) => y(area));
 
-  let hovered;
-  let focused;
-  let selectedMonth = +document.querySelector("#calendar-date").value.slice(5, 7) || 9;
+  let active = null;
+  let tooltipCell = null;
+  let tooltipPoint = null;
+  let hitPoint = null;
+  let hitOrigin;
+  let right;
+  let bottom;
 
   const legendGroup = d3.select("#month-legend");
-  const legend = legendGroup.selectAll(".month-key").data(months).join("button")
-    .attr("class", "month-key").attr("type", "button")
+  const legend = legendGroup.selectAll(".month-key").data(months).join("span")
+    .attr("class", "month-key").attr("role", "listitem").attr("tabindex", 0)
     .attr("data-month", (month) => month).attr("aria-label", nameOfMonth)
     .style("--month-color", (month) => monthColors(month))
-    .on("click", (_, month) => {
-      selectedMonth = month;
-      describeChange(data.find((series) => series.month === month).cells, month);
-      refreshFocus();
-    })
     .on("focus", function(_, month) {
-      focused = this.matches(":focus-visible") ? month : null;
-      refreshFocus();
+      setFocus(this.matches(":focus-visible") ? { month } : null);
     })
-    .on("blur", () => { focused = null; refreshFocus(); });
+    .on("blur", (event) => {
+      if (!event.relatedTarget?.matches(".month-key, .heatmap-cell")) setFocus(null);
+    });
   legend.append("span").attr("class", "month-swatch").attr("aria-hidden", "true");
   legend.append("span").text((month) => shortMonth(monthDate(2002, month)));
   legendGroup.on("pointerover", (event) => {
+    if (event.pointerType === "touch") return;
     const key = event.target.closest(".month-key");
-    if (key) preview(+key.dataset.month);
-  }).on("pointerleave", () => preview(null));
-  series.on("pointerenter", (_, { month }) => preview(month))
-    .on("pointerleave", () => preview(null));
+    setPointer(key ? { month: +key.dataset.month } : null);
+  }).on("pointerleave", () => setPointer(null));
 
-  function preview(month) {
-    if (hovered === month) return;
-    hovered = month;
-    refreshFocus();
-  }
+  svg.on("pointermove", (event) => {
+    if (event.pointerType === "touch" || right === undefined) return;
+    const [px, py] = d3.pointer(event, svg.node());
+    let nearest = null;
+    if (px >= left - hitRadius && px <= right + hitRadius &&
+        py >= top - hitRadius && py <= bottom + hitRadius) {
+      // Keep the original hit location usable while the chart zooms around the point.
+      const originDistance = hitPoint ? Math.hypot(px - hitOrigin[0], py - hitOrigin[1]) : Infinity;
+      let distance = hitRadius;
+      if (originDistance < distance) {
+        nearest = hitPoint;
+        distance = originDistance;
+      }
+      for (const point of pointNodes) {
+        const cy = point.cy.baseVal.value;
+        if (cy < top || cy > bottom) continue;
+        const delta = Math.hypot(px - point.cx.baseVal.value, py - cy);
+        if (delta < distance) {
+          nearest = point;
+          distance = delta;
+        }
+      }
+    }
+    if (nearest === hitPoint) return;
+    hitPoint = nearest;
+    hitOrigin = [px, py];
+    if (nearest) {
+      const cell = d3.select(nearest).datum();
+      setPointer({ month: cell.month, cell });
+    } else {
+      releasePoint();
+    }
+  }).on("pointerleave", () => {
+    if (!hitPoint) return;
+    hitPoint = null;
+    releasePoint();
+  });
 
-  function refreshFocus() {
-    const active = hovered ?? focused ?? selectedMonth;
+  function preview(state) {
+    const month = state?.month ?? null;
+    const changedMonth = active !== month;
+    active = month;
     series.classed("is-muted", ({ month }) => active != null && month !== active)
       .classed("is-active", ({ month }) => month === active);
-    legend.classed("is-muted", (month) => active != null && month !== active);
-    legend.attr("aria-pressed", (month) => String(month === selectedMonth));
-    details.textContent = `${nameOfMonth(active)} · 2002–2025`;
+    if (changedMonth) series.order().filter(({ month }) => month === active).raise();
+    legend.classed("is-muted", (month) => active != null && month !== active)
+      .classed("is-active", (month) => month === active);
+    tooltipCell = state?.cell;
+    tooltipPoint = pointByCell.get(tooltipCell);
+    points.classed("is-hovered", (cell) => cell === tooltipCell);
+    if (tooltipPoint) d3.select(tooltipPoint).raise();
+    tooltip.hidden = !tooltipCell;
+    tooltip.textContent = tooltipCell ? describe(tooltipCell) : "";
+    if (changedMonth) drawY(true);
+    placeTooltip();
   }
-  refreshFocus();
-  window.addEventListener("arctic-date-change", ({ detail }) => {
-    selectedMonth = +detail.slice(5, 7);
-    describeChange(data.find((series) => series.month === selectedMonth).cells, selectedMonth);
-    refreshFocus();
-  });
 
-  new ResizeObserver(([entry]) => {
-    const width = entry.contentRect.width;
-    if (!width) return;
-    const height = 280;
-    const left = 44;
-    const right = width - 17;
-    const bottom = height - 31;
-    const x = d3.scaleLinear(d3.extent(years), [left, right]);
-    const max = d3.max(rows.flat(), (cell) => cell.area) || 1;
-    const y = d3.scaleLinear([0, max * 1.08], [bottom, 12]).nice(4);
+  function placeTooltip() {
+    if (tooltip.hidden || right === undefined) return;
+    if (tooltipPoint) {
+      positionTooltip(tooltip, panel, tooltipPoint.getBoundingClientRect());
+    } else {
+      const anchor = new DOMPoint(x(tooltipCell.year), bottom)
+        .matrixTransform(svg.node().getScreenCTM());
+      positionTooltip(tooltip, panel, new DOMRect(anchor.x, anchor.y));
+    }
+  }
+
+  function drawY(animate) {
+    if (right === undefined) return;
+    y.domain([0, active == null ? overviewMax : data[active - 1].max]);
+    const transition = animate && !reducedMotion.matches
+      ? svg.transition("month-zoom").duration(300).ease(d3.easeCubicOut)
+      : null;
+    if (!transition) svg.interrupt("month-zoom").selectAll("*").interrupt("month-zoom");
+    const update = (selection) => transition ? selection.transition(transition) : selection;
+    const medianOpacity = ({ month }) => month === active ? 1 : 0;
+    update(yAxis).call(d3.axisLeft(y.copy().clamp(true)).ticks(4)
+      .tickSize(left - right).tickFormat(y.tickFormat(4, "~f")));
+    update(medianLines)
+      .attr("y1", ({ baseline }) => y(baseline))
+      .attr("y2", ({ baseline }) => y(baseline))
+      .attr("opacity", medianOpacity);
+    update(medianLabels).attr("y", ({ baseline }) => y(baseline)).attr("opacity", medianOpacity);
+    update(lines).attr("d", ({ cells }) => line(cells));
+    const movingPoints = update(points).attr("cy", ({ area }) => y(area));
+    if (transition) {
+      movingPoints.tween("tooltip", function() {
+        return () => { if (this === tooltipPoint) placeTooltip(); };
+      });
+    }
+  }
+
+  function resize(width, height, plotRight, spacing, ticks) {
+    right = plotRight;
+    bottom = height - 31;
+    x.range([left + spacing / 2, right - spacing / 2]);
+    y.range([bottom, top]);
+    clip.attr("width", right - left + 8).attr("height", bottom - top);
     svg.attr("viewBox", `0 0 ${width} ${height}`);
-    const ticks = width < 410 ? [2002, 2008, 2014, 2020, 2025] : [2002, 2006, 2010, 2014, 2018, 2022, 2025];
     xAxis.attr("transform", `translate(0,${bottom})`)
-      .call(d3.axisBottom(x).tickValues(ticks).tickFormat(d3.format("d")).tickSizeOuter(0));
-    yAxis.attr("transform", `translate(${left},0)`)
-      .call(d3.axisLeft(y).ticks(4).tickSize(left - right).tickFormat(y.tickFormat(4, "~f")));
-    const line = d3.line().defined((cell) => cell.area !== undefined)
-      .x(({ year }) => x(year)).y(({ area }) => y(area));
-    lines.attr("d", ({ cells }) => line(cells));
-    hitLines.attr("d", ({ cells }) => line(cells));
-    points.attr("transform", ({ year, area }) => `translate(${x(year)},${y(area)})`);
-  }).observe(svg.node());
+      .call(d3.axisBottom(x).tickValues(ticks).tickFormat(d3.format("d")).tickSizeOuter(0).offset(0));
+    medianLines.attr("x2", right);
+    medianLabels.attr("x", right - 4);
+    points.attr("cx", ({ year }) => x(year));
+    drawY(false);
+    placeTooltip();
+  }
+
+  return { preview, resize };
 }
 
-function drawHeatmap(rows, onSelect) {
+function drawHeatmap(rows, setPointer, setFocus) {
   const table = d3.select("#season-heatmap");
-  const mode = document.querySelector("#heatmap-mode");
-  const detail = document.querySelector("#heatmap-detail");
-  const method = document.querySelector("#heatmap-method");
-  const gradient = document.querySelector("#heatmap-gradient");
-  const legend = d3.select("#heatmap-labels");
-  const cells = rows.flat();
-  const maximum = d3.max(cells, (cell) => cell.area) || 1;
+  const tooltip = document.querySelector("#heatmap-tooltip");
+  const panel = tooltip.closest(".trend-panel");
+  const cells = rows.flatMap((row) => row.cells);
   const difference = d3.max(cells, (cell) => Math.abs(cell.anomaly)) || 1;
-  let hoverCell;
-  let selectedPeriod = document.querySelector("#calendar-date").value.slice(0, 7);
-  const periodOf = (cell) => `${cell.year}-${String(cell.month).padStart(2, "0")}`;
+  const binsPerSide = 4;
+  const minimumBinWidth = difference / binsPerSide;
+  const increment = d3.tickStep(0, minimumBinWidth, 2);
+  const binWidth = Math.ceil(minimumBinWidth / increment) * increment;
+  const boundaries = d3.range(-binsPerSide, binsPerSide + 1)
+    .map((index) => Number((index * binWidth).toPrecision(12)));
+  const colors = [
+    ...d3.quantize((t) => d3.interpolateRdBu(t * 0.35), binsPerSide),
+    ...d3.quantize((t) => d3.interpolateRdBu(0.65 + t * 0.35), binsPerSide),
+  ];
+  const color = d3.scaleThreshold(boundaries.slice(1, -1), colors);
+  const formatBoundary = d3.format("+.3~f");
+  const formatTick = (value) => value === 0 ? "0" : formatBoundary(value);
+  drawBinnedLegend(".heatmap-legend", {
+    boundaries, colors, formatTick,
+    label: `Ice area anomaly bins with boundaries at ${boundaries.map(formatTick).join(", ")} million square kilometers.`,
+  });
+  const label = (cell) => describe(cell, true);
+  let displayed;
 
-  table.select("thead").append("tr").selectAll("th")
-    .data(["Year", ...months.map((month) => shortMonth(monthDate(2002, month)))])
-    .join("th").attr("scope", "col").text((label) => label);
+  const header = table.select("thead").append("tr");
+  header.append("th").attr("scope", "col").attr("aria-label", "Month");
+  const yearHeaders = header.selectAll(".heatmap-year").data(years).join("th")
+    .attr("class", "heatmap-year").attr("scope", "col").attr("aria-label", (year) => year);
+  yearHeaders.append("span").text((year) => year);
   const tr = table.select("tbody").selectAll("tr").data(rows).join("tr");
-  tr.append("th").attr("scope", "row").text((row) => row[0].year);
-  const buttons = tr.selectAll("td").data((row) => row).join("td").append("button")
-    .attr("type", "button").attr("tabindex", (cell) => cell === cells[0] ? 0 : -1)
-    .classed("missing", (cell) => cell.area === undefined)
-    .on("pointerenter", (_, cell) => showCell(cell))
-    .on("pointerleave blur", () => showCell(null))
+  tr.append("th").attr("scope", "row").attr("data-month", ({ month }) => month)
+    .attr("aria-label", ({ month }) => nameOfMonth(month))
+    .text(({ month }) => shortMonth(monthDate(2002, month)));
+  const tiles = tr.selectAll("td").data((row) => row.cells).join("td")
+    .attr("class", "heatmap-cell").attr("tabindex", (cell) => cell === cells[0] ? 0 : -1)
+    .classed("missing", (cell) => cell.anomaly === undefined)
+    .style("--heat-color", (cell) => cell.anomaly === undefined ? null : color(cell.anomaly))
+    .attr("aria-label", label)
     .on("focus", function(_, cell) {
-      buttons.attr("tabindex", -1);
+      tiles.attr("tabindex", -1);
       this.setAttribute("tabindex", 0);
-      showCell(cell);
+      setFocus(this.matches(":focus-visible") ? { month: cell.month, cell } : null);
     })
-    .on("click", (_, cell) => {
-      selectedPeriod = periodOf(cell);
-      updateSelection();
-      onSelect(cell.year, cell.month);
+    .on("blur", (event) => {
+      if (!event.relatedTarget?.matches(".month-key, .heatmap-cell")) setFocus(null);
     })
     .on("keydown", function(event, cell) {
-      const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -months.length, ArrowDown: months.length }[event.key];
+      const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -years.length, ArrowDown: years.length }[event.key];
       if (!offset) return;
       event.preventDefault();
-      if ((offset === -1 && cell.month === months[0]) || (offset === 1 && cell.month === months.at(-1))) return;
-      buttons.nodes()[cells.indexOf(cell) + offset]?.focus();
+      if ((offset === -1 && cell.year === years[0]) || (offset === 1 && cell.year === years.at(-1))) return;
+      tileNodes[cells.indexOf(cell) + offset]?.focus();
     });
+  const tileNodes = tiles.nodes();
+  table.on("pointerover", (event) => {
+    if (event.pointerType === "touch") return;
+    const tile = event.target.closest(".heatmap-cell");
+    const heading = event.target.closest("th[data-month]");
+    const cell = tile && d3.select(tile).datum();
+    const month = cell?.month ?? (heading ? +heading.dataset.month : null);
+    setPointer(month ? { month, cell: cell ?? undefined } : null);
+  }).on("pointerleave", () => setPointer(null));
 
-  function updateSelection() {
-    buttons.classed("is-selected", (cell) => periodOf(cell) === selectedPeriod)
-      .attr("aria-pressed", (cell) => String(periodOf(cell) === selectedPeriod));
-  }
-  updateSelection();
-  window.addEventListener("arctic-date-change", ({ detail: date }) => {
-    selectedPeriod = date.slice(0, 7);
-    updateSelection();
-    showCell(null);
-  });
-
-  function label(cell) {
-    const text = describe(cell);
-    return mode.value === "anomaly" && cell.anomaly !== undefined
-      ? `${text} · ${signed(cell.anomaly)} million km² from the monthly baseline` : text;
-  }
-
-  function showCell(cell) {
-    hoverCell = cell;
-    const selected = cells.find((cell) => periodOf(cell) === selectedPeriod);
-    detail.textContent = cell ? label(cell) : selected ? `Selected: ${label(selected)}` : "Select a cell to open its daily map.";
-    tr.classed("is-hovered", (row) => Boolean(cell && row[0].year === cell.year));
-    table.selectAll("thead th").classed("is-hovered", (_, index) => Boolean(cell && index === cell.month));
+  function preview(state) {
+    const month = state?.month;
+    const cell = state?.cell;
+    displayed = cell && tileNodes[cells.indexOf(cell)];
+    tooltip.hidden = !cell;
+    tooltip.textContent = cell ? label(cell) : "";
+    if (displayed) positionTooltip(tooltip, panel, displayed.getBoundingClientRect());
+    tr.classed("is-hovered", (row) => row.month === month)
+      .classed("is-muted", (row) => month != null && row.month !== month);
+    tiles.classed("is-hovered", (tile) => tile === cell);
+    yearHeaders.classed("is-hovered", (year) => year === cell?.year);
   }
 
-  function renderMode() {
-    const anomaly = mode.value === "anomaly";
-    const domain = anomaly ? [-difference, 0, difference] : [0, maximum];
-    const color = anomaly ? d3.scaleDiverging(domain, d3.interpolateRdBu)
-      : d3.scaleSequential(domain, d3.interpolateGnBu);
-    const measure = anomaly ? "anomaly" : "area";
-    buttons.style("--heat-color", (cell) => cell[measure] === undefined ? null : color(cell[measure]))
-      .attr("title", label).attr("aria-label", label);
-    gradient.style.background = `linear-gradient(to right, ${d3.quantize(
-      (t) => color(domain[0] * (1 - t) + domain.at(-1) * t), 13,
-    ).join(", ")})`;
-    legend.selectAll("span").data(domain).join("span")
-      .text((value) => value === 0 ? "0" : (anomaly ? signed(value) : fixed(value)));
-    method.textContent = anomaly
-      ? "Difference from the 2002–2025 median of the yearly values for that calendar month, in million km²."
-      : "Median daily detected area, in million km².";
-    showCell(hoverCell);
+  function resize(ticks) {
+    yearHeaders.classed("is-labeled", (year) => ticks.includes(year));
+    if (!tooltip.hidden) positionTooltip(tooltip, panel, displayed.getBoundingClientRect());
   }
 
-  mode.addEventListener("change", renderMode);
-  renderMode();
+  return { preview, resize };
 }

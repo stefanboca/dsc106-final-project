@@ -203,10 +203,10 @@ svg text {
 .shared-ice {
   background: #d8a7f5;
 }
-.temperature-legend {
+.binned-legend {
   width: min(100%, 265px);
 }
-.temperature-legend svg {
+.binned-legend svg {
   display: block;
   width: 100%;
   height: auto;
@@ -309,9 +309,10 @@ a {
   line-height: 1.65;
 }
 .trend-grid {
+  --trend-start: 44px;
+  --trend-end: 17px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .trend-panel {
@@ -345,84 +346,45 @@ a {
   stroke-width: 1.6;
   pointer-events: none;
 }
-.trend-point {
-  cursor: pointer;
+.trend-median {
+  stroke: #515569;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
 }
-.trend-hit {
-  fill: transparent;
+.trend-median-label {
+  fill: #515569;
+  font-size: 13px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 .trend-dot {
   fill: var(--month-color);
   stroke: #fff;
   stroke-width: 0.75;
 }
-.record-low .trend-dot {
+.trend-dot.record-low {
   fill: var(--accent);
-  r: 3;
-}
-.trend-point:focus-visible .trend-dot,
-.trend-point:hover .trend-dot {
-  stroke: #142d39;
-  stroke-width: 2;
   r: 4;
 }
-.trend-detail {
-  margin-bottom: 6px;
-  min-height: 1.5em;
-  font-weight: 650;
+.trend-dot.is-hovered {
+  stroke: #142d39;
+  stroke-width: 2;
+  r: 5;
 }
-.trend-method {
-  margin-top: 12px;
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-  color: var(--muted);
-  font-size: 0.83rem;
-}
-.trend-method p {
-  margin-top: 6px;
-}
-.trend-panel label, .trend-panel select {
-  font-size: 0.82rem;
-}
-.trend-panel select {
-  margin: 0 0 6px 4px;
-  padding: 4px;
-  color: inherit;
-}
-.heatmap-legend {
-  margin: 7px 0;
-  max-width: 320px;
-}
-#heatmap-gradient {
-  height: 8px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-}
-#heatmap-labels {
-  display: flex;
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 0.73rem;
-  font-variant-numeric: tabular-nums;
-}
-.heatmap-missing,
-#season-heatmap button.missing {
+.heatmap-method { margin-top: 12px; }
+.heatmap-legend { margin-top: 7px; }
+#season-heatmap .heatmap-cell.missing::before {
   background: repeating-linear-gradient(135deg, #e9eff0 0 3px, #bccdd1 3px 5px);
 }
-.heatmap-missing {
-  display: inline-block;
-  width: 15px;
-  height: 9px;
-  border: 1px solid #bccdd1;
-}
-.heatmap-scroll {
-  overflow-x: auto;
-}
 #season-heatmap {
-  width: 100%;
-  min-width: 370px;
+  width: calc(100% - var(--trend-end));
   table-layout: fixed;
-  border-spacing: 3px 2px;
+  border-spacing: 0;
   font-size: 0.73rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -431,31 +393,48 @@ a {
   font-weight: 650;
 }
 #season-heatmap th:first-child {
-  width: 37px;
+  width: var(--trend-start);
+  text-align: right;
+  padding-inline-end: 7px;
 }
-#season-heatmap td {
-  padding: 0;
-}
-#season-heatmap button {
+.heatmap-year span {
   display: block;
-  width: 100%;
-  height: 22px;
-  min-height: 0;
-  min-width: 0;
+  position: relative;
+  inset-inline-start: 50%;
+  width: max-content;
+  translate: -50% 0;
+}
+.heatmap-year:not(.is-labeled) span {
+  visibility: hidden;
+}
+#season-heatmap .heatmap-cell {
+  position: relative;
+  height: 29px;
   padding: 0;
-  border: 1px solid #142d392b;
-  border-radius: 2px;
+}
+#season-heatmap .heatmap-cell::before {
+  content: "";
+  position: absolute;
+  inset: 2px clamp(1px, 0.4vw, 2.5px);
+  border: 1px solid #08080814;
+  border-radius: 5px;
   background: var(--heat-color);
+  pointer-events: none;
 }
-#season-heatmap button:hover,
-#season-heatmap button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
+#season-heatmap .heatmap-cell.is-hovered::before,
+#season-heatmap .heatmap-cell:focus-visible::before {
+  outline: 2px solid #0026ff;
+  box-shadow: inset 0 0 0 1px #fff;
 }
-@media (max-width: 850px) {
-  .trend-grid {
-    grid-template-columns: 1fr;
-  }
+#season-heatmap .heatmap-cell:focus-visible {
+  outline: none;
+}
+#season-heatmap tr.is-muted > th {
+  opacity: 0.5;
+}
+#season-heatmap tr.is-muted > .heatmap-cell::before {
+  filter: grayscale(1);
+  opacity: 0.3;
 }
 
 .map-selection-shade {
@@ -474,12 +453,6 @@ a {
   stroke-width: 2;
   filter: drop-shadow(0 0 2px #0c202b);
 }
-.trend-line-hit {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 9;
-  pointer-events: stroke;
-}
 .trend-series.is-muted .trend-line {
   stroke: #cbd0d4;
 }
@@ -487,42 +460,31 @@ a {
   fill: #cbd0d4;
   stroke: transparent;
 }
-.trend-series.is-active .trend-line {
-  stroke-width: 2.6;
-}
 .month-legend {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   margin: 2px 0 8px;
 }
 .month-key {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-height: 27px;
-  font-size: 0.75rem;
+  gap: 5px;
+  min-height: 36px;
+  font-size: clamp(0.625rem, 1.35vw, var(--type-footnote));
 }
 .month-key:focus-visible {
   outline-offset: -2px;
 }
 .month-swatch {
-  width: 11px;
-  height: 3px;
+  width: min(64%, 32px);
+  height: 5px;
+  border-radius: 999px;
   background: var(--month-color);
 }
 .month-key.is-muted .month-swatch {
   background: #cbd0d4;
-}
-@media (min-width: 1200px) {
-  .month-legend {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-  }
-}
-@media (max-width: 420px) {
-  .month-legend {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .trend-line {
@@ -608,18 +570,11 @@ a { color: #080808; font-weight: 700; text-decoration-thickness: 1.5px; }
 .trend-grid { gap: 24px; }
 .trend-panel { border: 3px solid #080808; padding: 22px; background: #ffe640; box-shadow: 7px 7px 0 #080808; }
 .trend-panel h3 { font-size: 1.3rem; margin-bottom: 12px; }
-.trend-panel select { font-size: 0.77rem; padding: 6px 8px; }
 .trend-chart { height: 280px; }
 .trend-axis .domain, .trend-axis .tick line { stroke: #080808; }
 .trend-y-axis .tick line { stroke-opacity: 0.2; }
 .trend-dot { stroke: var(--yellow); }
-.month-legend { grid-template-columns: repeat(6,minmax(0,1fr)); }
-.month-key { justify-content: flex-start; }
-.trend-method { border-top: 2px solid #080808; padding-top: 14px; }
-.trend-method summary { font-weight: 700; cursor: pointer; }
-#season-heatmap button { border-radius: 0; border: 1px solid #08080866; height: 24px; }
-#season-heatmap { border-spacing: 4px; margin-top: 14px; }
-#heatmap-gradient { border: 1px solid #080808; border-radius: 0; }
+#season-heatmap { margin-top: 14px; }
 .project-writeup { border-top: 8px solid #080808; padding: 30px 0; margin: 0; display: grid; grid-template-columns: 1fr 1.5fr; gap: 0 6vw; }
 .project-writeup h2 { grid-row: span 2; font-size: clamp(1.8rem,3vw,3rem); text-transform: uppercase; line-height: 1; }
 .project-writeup p { margin: 0 0 20px; line-height: 1.8; }
@@ -629,7 +584,6 @@ a { color: #080808; font-weight: 700; text-decoration-thickness: 1.5px; }
   .map-panel { padding: 16px; }
   .map-grid, .trend-grid { gap: 20px; }
 }
-@media (max-width: 850px) { .trend-grid { grid-template-columns: 1fr; gap: 28px; } }
 @media (max-width: 650px) {
   main { width: calc(100% - 32px); }
   .intro { padding: 30px 0; border-bottom-width: 6px; }
@@ -644,7 +598,7 @@ a { color: #080808; font-weight: 700; text-decoration-thickness: 1.5px; }
   .map-toolbar { padding: 18px; }
   .map-controls { gap: 22px; }
   .map-slider { width: 100%; justify-content: space-between; }
-  .map-slider > label { width: 100%; }
+  .map-control-label { width: 100%; }
   .map-slider input[type="range"] { width: 40vw; }
   .map-grid { grid-template-columns: 1fr; gap: 26px; }
   .map-panel figcaption { min-height: 76px; }
@@ -689,8 +643,6 @@ a { font-weight: 400; text-decoration-thickness: 1px; }
 .trend-grid { gap: 32px; }
 .trend-panel { border-width: 1px; box-shadow: none; background: transparent; padding: 24px; }
 .trend-panel h3 { font-size: 1.25rem; }
-.trend-method { border-top-width: 1px; }
-.trend-method summary { font-weight: 400; }
 #season-heatmap th { font-weight: 400; }
 .project-writeup { border-top-width: 1px; padding-top: 36px; }
 .project-writeup h2 { font-weight: 400; }
@@ -722,26 +674,19 @@ a { font-weight: 400; text-decoration-thickness: 1px; }
 .map-panel p,
 .map-panel .comparison-legend,
 .trend-panel .caption,
-.trend-panel .trend-method,
-.trend-panel #heatmap-labels,
 .trend-panel #season-heatmap {
   color: #e3e8ff;
 }
-.temperature-legend svg text { fill: #fff; }
-.temperature-legend svg .domain,
-.temperature-legend svg .tick line { stroke: #ffffff99; }
+.binned-legend svg text { fill: #fff; }
+.binned-legend svg .tick line { stroke: #ffffff99; }
 .trend-panel .trend-axis { color: #e3e8ff; }
 .trend-panel .trend-axis text { fill: #e3e8ff; }
 .trend-panel .trend-axis .domain,
 .trend-panel .trend-axis .tick line { stroke: #ffffff55; }
 .trend-panel .trend-y-axis .tick line { stroke-opacity: 0.4; }
-.trend-panel .trend-method { border-color: #ffffff66; }
-.trend-panel select { background: #0026ff; color: #fff; border-color: #fff; color-scheme: dark; }
 .trend-panel .trend-dot { stroke: #0026ff; }
-.trend-panel .trend-point:hover .trend-dot,
-.trend-panel .trend-point:focus-visible .trend-dot { stroke: #fff; }
+.trend-panel .trend-dot.is-hovered { stroke: #fff; }
 .trend-panel :focus-visible { outline-color: #ffd700; }
-.trend-panel #heatmap-gradient { border-color: #ffffff99; }
 /* Keep the original data palette readable on a yellow plotting surface. */
 .trend-panel .trend-chart { background: #ffd700; margin: 16px 0 10px; }
 .trend-panel .trend-chart .trend-axis { color: #080808; }
@@ -778,27 +723,21 @@ body { background: #ffd700; }
   --line: #d1d3d8;
   --accent: #0026ff;
 }
-.map-panel h3, .trend-panel h3 { font-weight: 500; padding-bottom: 12px; border-bottom: 1px solid #d1d3d8; }
+.map-panel h3 { font-weight: 500; padding-bottom: 12px; border-bottom: 1px solid #d1d3d8; }
 .map-panel p, .map-panel .comparison-legend,
-.trend-panel .caption, .trend-panel .trend-method,
-.trend-panel #heatmap-labels, .trend-panel #season-heatmap { color: #4c5158; }
-.temperature-legend svg text { fill: #4c5158; }
-.temperature-legend svg .domain, .temperature-legend svg .tick line { stroke: #7a818b; }
+.trend-panel .caption,
+.trend-panel #season-heatmap { color: #4c5158; }
+.binned-legend svg text { fill: #4c5158; }
+.binned-legend svg .tick line { stroke: #7a818b; }
 .map-panel figcaption { min-height: 96px; }
 .polar-map { box-shadow: 0 2px 12px #102d3c18; }
 .trend-panel .trend-chart { background: transparent; }
 .trend-panel .trend-axis, .trend-panel .trend-axis text { color: #4c5158; fill: #4c5158; }
 .trend-panel .trend-axis .domain, .trend-panel .trend-axis .tick line { stroke: #9ba2aa; }
-.trend-panel .trend-method { border-color: #d1d3d8; }
-.trend-panel select { color-scheme: light; background: var(--surface); color: #080808; border-color: #0026ff; }
 .trend-panel .trend-dot { stroke: var(--surface); }
-.trend-panel .trend-point:hover .trend-dot,
-.trend-panel .trend-point:focus-visible .trend-dot { stroke: #080808; }
+.trend-panel .trend-dot.is-hovered { stroke: #080808; }
 .trend-panel .month-swatch { box-shadow: none; }
-.trend-panel #heatmap-gradient { border-color: #9ba2aa; }
 .trend-panel :focus-visible, :focus-visible { outline-color: #0026ff; }
-.month-key { border-radius: 2px; padding: 0 3px; }
-.month-key:hover { background: #0026ff0d; }
 .source-note { padding-top: 24px; }
 .trends { margin-top: 28px; }
 .trends > h2 { margin-bottom: 36px; }
@@ -869,8 +808,10 @@ main { overflow: visible; }
     rgba(255,253,243,0.68);
   padding: 28px;
 }
-.map-panel h3, .trend-panel h3 { border-bottom-color: #08080819; }
+.map-panel h3 { border-bottom-color: #08080819; }
 .map-toolbar {
+  position: relative;
+  z-index: 1;
   background: rgba(255,239,137,0.5);
   border: 1px solid #ffffffaa;
   border-radius: 22px;
@@ -882,14 +823,53 @@ main { overflow: visible; }
 }
 .map-slider output { background: #ffffff66; padding: 5px 10px; border: 1px solid #ffffff88; border-radius: 999px; }
 .map-slider input[type="range"] { border: 0; background: transparent; }
+.map-control-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.filter-info {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: #ffffff66;
+  color: #15215c;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.filter-info:not(:disabled):hover {
+  background: #15215c;
+  color: #fff;
+}
+.filter-tooltip {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  width: min(16rem, calc(100vw - 70px));
+  padding: 10px 12px;
+  border: 1px solid #08080826;
+  border-radius: 10px;
+  background: #fffdf3;
+  box-shadow: 0 6px 18px #08080826;
+  color: #15215c;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  pointer-events: none;
+  visibility: hidden;
+}
+.filter-help[data-hovered] .filter-tooltip { pointer-events: auto; }
+.filter-help:not([data-dismissed]):is([data-hovered], :focus-within) .filter-tooltip {
+  visibility: visible;
+}
 .polar-map { box-shadow: 0 1px 2px #fff, 0 8px 22px #102d3c22; }
-.trend-panel select { background: #ffffff66; border: 1px solid #0026ff55; border-radius: 12px; padding: 9px 12px; }
-.trend-panel .trend-method { border-color: #08080822; }
 .trends { border-color: #08080833; }
 .project-writeup { border-color: #08080833; }
-.month-key { border-radius: 9px; }
-#season-heatmap button { border-radius: 4px; border-color: #ffffff66; }
-#heatmap-gradient { border-radius: 8px; }
 @supports not (backdrop-filter: blur(1px)) {
   .timeline-panel, .map-panel, .trend-panel, .date-controls { background: #fff6bd; }
 }
@@ -990,6 +970,8 @@ main { overflow: visible; }
     gap: 0 24px;
     padding-block: 16px;
   }
+  .map-controls { column-gap: 24px; }
+  .map-slider input[type="range"] { width: clamp(115px, 9vw, 140px); }
   #map-status { margin-top: 0; }
   #retry-map { grid-column: 2; justify-self: start; }
 }
@@ -1034,53 +1016,36 @@ main { overflow: visible; }
 .trend-panel .trend-axis text { font-size: 11px; }
 .trend-panel .trend-chart .trend-y-axis .tick line { stroke: #515569; stroke-opacity: 0.12; }
 .trend-panel .trend-chart .trend-axis .domain { display: none; }
-.trend-series.is-muted .trend-line { stroke: #9aa5bd; stroke-opacity: 0.3; stroke-width: 1.2; }
-.trend-series.is-muted .trend-dot { fill: #9aa5bd; opacity: 0.18; }
-.trend-series.is-active .trend-line { stroke: #0026ff; stroke-width: 3; }
-.trend-series.is-active .trend-dot { fill: #0026ff; r: 2.5; }
-.month-legend { gap: 7px; margin: 12px 0; }
-.month-key {
-  border: 1px solid #0026ff22;
-  background: #ffffff55;
-  border-radius: 999px;
-  justify-content: center;
-  padding: 6px 8px;
-  min-width: 0;
-  min-height: 34px;
-  font-size: 0.76rem;
-  font-weight: 400;
+.trend-series.is-muted .trend-line { stroke: #91959a; stroke-opacity: 0.3; stroke-width: 1.2; }
+.trend-series.is-muted .trend-dot { fill: #91959a; opacity: 0.18; }
+.month-legend { margin: 12px 0; }
+@media (max-width: 380px) {
+  .month-legend { margin-inline: -8px; }
 }
 .month-key.is-muted { color: #515569; }
-.month-key[aria-pressed="true"] { background: #0026ff; color: #fff; border-color: #0026ff; box-shadow: 0 3px 9px #0026ff22; }
-.month-key[aria-pressed="true"] .month-swatch { background: #fff; }
-.month-key:not(:disabled):hover { background: #0026ff15; color: #0026ff; }
-.month-key[aria-pressed="true"]:hover { background: #0020d6; color: #fff; }
-.month-swatch { width: 6px; height: 6px; border-radius: 50%; }
-#month-trend-detail, #heatmap-detail {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #ffffff77;
-  color: #0026ff;
-  font-weight: 400;
-  font-size: 0.8rem;
+.month-key.is-active { background: #08080810; }
+.trend-tooltip {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: min(18rem, calc(100% - 16px));
+  padding: 8px 12px;
+  border: 1px solid #08080826;
+  border-radius: 10px;
+  background: #fffdf3;
+  box-shadow: 0 6px 18px #08080826;
+  color: #15215c;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  pointer-events: none;
 }
-#season-heatmap { border-spacing: 5px 4px; min-width: 395px; }
-#season-heatmap button { height: 25px; border: 1px solid #08080814; border-radius: 5px; position: relative; }
-#season-heatmap button.is-selected { outline: 2px solid #0026ff; outline-offset: 1px; box-shadow: inset 0 0 0 2px #fff; z-index: 1; }
-#season-heatmap button.is-selected::after { content: ""; position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #0026ff; border: 1px solid #fff; left: calc(50% - 3px); top: calc(50% - 3px); }
-#season-heatmap button:hover, #season-heatmap button:focus-visible { outline: 2px solid #0026ff; outline-offset: 1px; box-shadow: inset 0 0 0 1px #fff; }
 #season-heatmap tr.is-hovered > th, #season-heatmap thead .is-hovered { color: #0026ff; font-weight: 700; }
-.heatmap-scroll { padding: 4px; margin: 0 -4px; }
 @media (max-width: 650px) {
   .timeline-panel { padding: 16px 10px 8px; }
   .timeline-readout { grid-template-columns: auto 1fr; gap: 6px 12px; }
   .timeline-readout > span:last-child { grid-column: 1 / -1; justify-self: start; }
   .timeline-panel svg { height: 200px; }
   .trend-chart { height: 270px; }
-  .month-legend { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .map-panel { padding: 18px; }
 }
 .timeline-hover line { stroke: #0026ff; stroke-opacity: 0.35; stroke-dasharray: 2 4; }
@@ -1135,7 +1100,6 @@ h2, h3 { line-height: 1.25; }
 .timeline-header h2, .trends > h2, .project-writeup h2 { font-size: clamp(1.75rem, 3vw, 2.125rem); letter-spacing: -0.025em; font-weight: 600; }
 .map-panel h3, .trend-panel h3 { font-size: 1.25rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.015em; }
 .caption, .source-note, .layer-status, .map-panel p, .comparison-legend,
-.trend-method, .trend-panel label, .trend-panel select { font-size: var(--type-footnote); line-height: 1.5; }
 .map-controls { font-size: var(--type-subhead); line-height: 1.4; }
 .map-slider output { font-size: var(--type-footnote); }
 .date-controls label { font-size: var(--type-footnote); line-height: 1.4; }
@@ -1143,11 +1107,9 @@ h2, h3 { line-height: 1.25; }
 .timeline-readout { font-size: var(--type-subhead); line-height: 1.4; }
 .timeline-readout strong { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; }
 .timeline-readout > span:last-child { font-size: var(--type-footnote); }
-#month-trend-detail, #heatmap-detail { font-size: var(--type-footnote); line-height: 1.5; }
 .timeline-panel svg text, .trend-panel .trend-axis text { font-size: 12px; }
-.temperature-legend svg text { font-size: 12px; }
-.month-key { font-size: var(--type-footnote); }
-#season-heatmap, #heatmap-labels { font-size: var(--type-caption); }
+.binned-legend svg text { font-size: 12px; }
+#season-heatmap { font-size: var(--type-caption); }
 .project-writeup p { font-size: var(--type-body); line-height: 1.6; max-width: 68ch; }
 .date-controls { flex-wrap: wrap; }
 .map-panel figcaption { min-height: 88px; gap: 4px; }
@@ -1159,7 +1121,6 @@ h2, h3 { line-height: 1.25; }
   #timeline-status { min-height: 2lh; }
   .timeline-readout strong { font-size: clamp(1.125rem, 5vw, 1.75rem); }
   .map-slider { gap: 8px; }
-  .month-legend { gap: 6px; }
   #timeline-hint { font-size: var(--type-footnote); }
 }
 

@@ -86,10 +86,31 @@
         <div class="map-toolbar">
           <div class="map-controls">
             <div class="map-slider">
-              <label
-                ><input type="checkbox" id="filter-enabled" disabled />
-                Temperature filter</label
-              >
+              <div class="map-control-label">
+                <label>
+                  <input type="checkbox" id="filter-enabled" disabled />
+                  Temperature filter
+                </label>
+                <div class="filter-help">
+                  <button
+                    class="filter-info"
+                    type="button"
+                    aria-label="About the temperature filter"
+                    aria-describedby="temperature-filter-help"
+                  >
+                    i
+                  </button>
+                  <span
+                    id="temperature-filter-help"
+                    class="filter-tooltip"
+                    role="tooltip"
+                  >
+                    Show only detected sea ice colder than the cutoff on both
+                    maps. The same cutoff applies to both years when the
+                    earlier-year overlay is enabled.
+                  </span>
+                </div>
+              </div>
               <div class="slider-range">
                 <label for="temperature-cutoff">Below</label>
                 <input
@@ -107,10 +128,27 @@
               </div>
             </div>
             <div class="map-slider">
-              <label
-                ><input id="lookback-enabled" type="checkbox" /> Earlier-year
-                overlay</label
-              >
+              <div class="map-control-label">
+                <label>
+                  <input id="lookback-enabled" type="checkbox" />
+                  Earlier-year overlay
+                </label>
+                <div class="filter-help">
+                  <button
+                    class="filter-info"
+                    type="button"
+                    aria-label="About the earlier-year overlay"
+                    aria-describedby="earlier-year-help"
+                  >
+                    i
+                  </button>
+                  <span id="earlier-year-help" class="filter-tooltip" role="tooltip">
+                    Compare sea ice extent on the selected date with the same
+                    calendar day in an earlier year. Use Years back to choose
+                    the comparison year.
+                  </span>
+                </div>
+              </div>
               <div class="slider-range">
                 <label for="lookback-years">Years back</label>
                 <input
@@ -172,7 +210,7 @@
           </figure>
           <figure class="map-panel" id="temperature">
             <figcaption>
-              <h3>Ice-surface temperature</h3>
+              <h3>Ice surface temperature</h3>
               <div class="map-caption-details">
                 <dl class="map-stat" aria-live="polite" aria-atomic="true">
                   <dt>
@@ -183,22 +221,19 @@
                     <strong>—</strong> <span class="map-stat-unit"></span>
                   </dd>
                 </dl>
-                <div
-                  class="temperature-legend"
-                  aria-label="NASA temperature scale in degrees Celsius"
-                ></div>
+                <div class="temperature-legend binned-legend"></div>
               </div>
             </figcaption>
             <svg
               class="polar-map"
               viewBox="0 0 700 700"
               role="img"
-              aria-label="Arctic ice-surface temperature"
+              aria-label="Arctic ice surface temperature"
               aria-describedby="map-selection-hint"
               tabindex="0"
             ></svg>
             <p class="layer-status" role="status">
-              Loading ice-surface temperature…
+              Loading ice surface temperature…
             </p>
           </figure>
         </div>
@@ -227,56 +262,34 @@
             <svg
               id="month-trend"
               class="trend-chart"
-              role="group"
+              role="img"
               aria-label="Detected ice area by year"
+              aria-description="A dashed line marks the highlighted month's median across 2002–2025."
             ></svg>
             <div
               id="month-legend"
               class="month-legend"
-              role="group"
-              aria-label="Highlight a month"
+              role="list"
+              aria-label="Preview a month"
             ></div>
-            <p id="month-trend-detail" class="trend-detail caption"></p>
-            <details class="trend-method">
-              <summary>How to read these trends</summary>
-              <p class="caption">
-                Monthly medians use daily clear-sky ice detections north of 60°
-                N. Clouds, darkness, and archive gaps change coverage. Missing
-                days are omitted.
-              </p>
-              <p id="monthly-takeaway" class="caption"></p>
-              <p id="temperature-context" class="caption"></p>
-            </details>
+            <div id="trend-tooltip" class="trend-tooltip" role="tooltip" hidden></div>
           </div>
           <div class="trend-panel">
-            <h3>January through December</h3>
-            <label for="heatmap-mode">Color by</label>
-            <select id="heatmap-mode">
-              <option value="area">Detected area</option>
-              <option value="anomaly">Anomaly from the same month</option>
-            </select>
-            <p id="heatmap-method" class="caption"></p>
-            <div class="heatmap-legend" aria-label="Heatmap color scale">
-              <div id="heatmap-gradient"></div>
-              <div id="heatmap-labels"></div>
-              <p class="caption">
-                <span class="heatmap-missing"></span> No daily summaries
-              </p>
-            </div>
-            <p
-              id="heatmap-detail"
-              class="trend-detail caption"
-              aria-live="polite"
-            ></p>
-            <div class="heatmap-scroll">
-              <table
-                id="season-heatmap"
-                aria-label="Monthly median detected ice area by year and month"
-              >
-                <thead></thead>
-                <tbody></tbody>
-              </table>
-            </div>
+            <h3 id="heatmap-title">Difference from the monthly median</h3>
+            <table
+              id="season-heatmap"
+              aria-labelledby="heatmap-title"
+              aria-describedby="heatmap-method"
+            >
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+            <div class="heatmap-legend binned-legend"></div>
+            <p id="heatmap-method" class="heatmap-method caption">
+              How much higher or lower was the detected ice area than usual
+              for that time of year? Values are in million km².
+            </p>
+            <div id="heatmap-tooltip" class="trend-tooltip" role="tooltip" hidden></div>
           </div>
         </div>
       </section>

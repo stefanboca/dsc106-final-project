@@ -39,3 +39,28 @@ for (const card of document.querySelectorAll('.date-controls, .map-toolbar')) {
   card.addEventListener('pointercancel', () => { dragging = false; reset(); });
   motion.addEventListener('change', reset);
 }
+
+const filterHelp = document.querySelectorAll('.filter-help');
+for (const help of filterHelp) {
+  const button = help.querySelector('button');
+  const resetTooltip = () => help.removeAttribute('data-dismissed');
+  help.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'mouse') {
+      resetTooltip();
+      help.setAttribute('data-hovered', '');
+    }
+  });
+  help.addEventListener('pointerleave', () => help.removeAttribute('data-hovered'));
+  button.addEventListener('focus', resetTooltip);
+  button.addEventListener('click', () => {
+    resetTooltip();
+    button.focus({ preventScroll: true });
+  });
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  for (const help of filterHelp) {
+    if (help.matches('[data-hovered], :focus-within')) help.setAttribute('data-dismissed', '');
+  }
+});

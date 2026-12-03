@@ -1,9 +1,10 @@
+import { drawBinnedLegend } from "./binned-legend.js";
 import {
-  bounds, fetchMap, loadArchive, loadBundledMaps, rasterHasData, southRadius,
+  bounds, fetchMap, loadArchive, loadBundledMaps, rasterHasData, readRaster, southRadius,
   temperatureColors,
 } from "./gibs.js";
 import { createLookback } from "./comparison.js";
-import { comparisonLayer, filteredLayers, iceMask } from "./ice-masks.js";
+import { comparisonLayer, filteredExtentLayer, iceMask, temperatureLayer } from "./ice-masks.js";
 import { linkMapInteractions } from "./map-interaction.js";
 import { createMapSummary } from "./map-summary.js";
 import { createTimeline } from "./timeline.js";
@@ -81,43 +82,56 @@ d3.json("./data/land.geojson").then((land) => {
   document.querySelector(".source-note").append(" Coastlines are currently unavailable.");
 });
 
-function drawLegend(colors) {
-  const first = colors[0].low;
-  const last = colors.at(-1).high;
-  const width = 265;
-  const position = d3.scaleLinear().domain([first, last]).range([9, width - 12]);
-  const svg = d3.select(".temperature-legend").append("svg")
-    .attr("viewBox", `0 0 ${width} 32`).attr("aria-hidden", "true");
-  svg.selectAll("rect").data(colors).join("rect")
-    .attr("x", (d) => position(d.low)).attr("y", 1)
-    .attr("width", (d) => position(d.high) - position(d.low) + 0.15)
-    .attr("height", 8).attr("fill", (d) => `rgb(${d.rgb.join(",")})`);
-  const ticks = [-50, -30, -10, 10, 30];
-  svg.append("g").attr("transform", "translate(0,10)")
-    .attr("color", "#4d656f")
-    .call(d3.axisBottom(position).tickValues(ticks).tickSize(3)
-      .tickFormat((value) => `${d3.format("d")(value)}°`))
-    .call((axis) => axis.select(".domain").remove());
-  svg.append("text").attr("x", width).attr("y", 23).attr("text-anchor", "end")
-    .attr("fill", "#4d656f").attr("font-size", 10).text("°C");
-}
+const temperatureBoundaries = [-50, -35, -20, -10, 0, 10, 25, 40];
+const turboStart = 0.23; // Start at light blue, past Turbo's dark purple end.
+const temperatureShades = d3.range(temperatureBoundaries.length - 1).map((index, _, bins) => {
+  const position = turboStart + (1 - turboStart) * index / (bins.length - 1);
+  return d3.rgb(d3.interpolateTurbo(position)).formatHex();
+});
+const temperatureBinColor = d3.scaleThreshold(
+  temperatureBoundaries.slice(1, -1),
+  temperatureShades.map((color) => Number.parseInt(color.slice(1), 16)),
+);
 
+const formatTemperature = d3.format("d");
+const temperatureLabel = (value) => `${formatTemperature(value)} °C`;
+drawBinnedLegend(".temperature-legend", {
+  boundaries: temperatureBoundaries,
+  colors: temperatureShades,
+  label: `Seven ice surface temperature bins with boundaries at ${temperatureBoundaries.join(", ")} degrees Celsius.`,
+  formatTick: (value) => value === temperatureBoundaries.at(-1) ? temperatureLabel(value) : formatTemperature(value),
+});
 const filterEnabled = document.querySelector("#filter-enabled");
 const cutoffInput = document.querySelector("#temperature-cutoff");
 const cutoffValue = document.querySelector("#cutoff-value");
-const temperatureLabel = (value) => `${d3.format("d")(value)} °C`;
 const filterPalette = temperatureColors().then((colors) => {
   if (!colors.length) throw new Error("NASA temperature palette is empty");
-  drawLegend(colors);
   filterEnabled.disabled = false;
   return new Map(colors.map(({ rgb: [r, g, b], low, high }) => [
     (r << 16) | (g << 8) | b, (low + high) / 2,
   ]));
 }).catch(() => {
-  document.querySelector(".temperature-legend").textContent = "NASA temperature legend unavailable";
   filterEnabled.title = "Temperature filtering requires the NASA color scale.";
   return null;
 });
+const displayPalette = filterPalette.then((palette) => palette && new Map(
+  Array.from(palette, ([sourceColor, temperature]) => [sourceColor, temperatureBinColor(temperature)]),
+));
+
+async function renderTemperature(temperature, mask) {
+  if (!temperature.hasData) return null;
+  const palette = await displayPalette;
+  if (!palette) return null;
+  if (mask) return temperatureLayer(mask, mask.thermal, palette, mask.cells);
+
+  temperature.display ??= readRaster(temperature.blob)
+    .then((raster) => temperatureLayer(raster, raster.data, palette))
+    .catch((error) => {
+      delete temperature.display;
+      throw error;
+    });
+  return temperature.display;
+}
 
 const maskCache = new WeakMap();
 async function maskFor(day, cutoff) {
@@ -143,15 +157,7 @@ const minimumDay = asDate(archive.first);
 const maximumDay = asDate(archive.last);
 const timeline = createTimeline({ onDate: selectDate, rows: archive.days });
 const lookback = createLookback({ firstDate: archive.first, onChange: redrawMaps });
-createTrends({
-  archive,
-  onSelect(year, month) {
-    const current = asDate(timeline.selectedDate());
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    const day = current.getUTCMonth() === month - 1 ? Math.min(current.getUTCDate(), lastDay) : 15;
-    timeline.selectDate(dateString(new Date(Date.UTC(year, month - 1, day))));
-  },
-});
+createTrends(archive);
 const mapStatus = document.querySelector("#map-status");
 const dayCache = new Map();
 const prefetchRadius = 7;
@@ -236,9 +242,9 @@ async function prepareOverlay(rasters, earlier, reference, cutoff, signal) {
     if (signal.aborted) return {};
     if (!previous) return { notice: `No usable ice detections for ${label}.` };
     const image = await comparisonLayer(selected, previous);
-    const detail = !selected ? " No usable ice detections for the selected day."
-      : !image ? " No detections meet the current cutoff." : "";
-    return { reference, image, notice: `Same-day overlay with ${label}.${detail}` };
+    const notice = !selected ? "No usable ice detections for the selected day."
+      : !image ? "No detections meet the current cutoff." : "";
+    return { reference, image, notice };
   } catch {
     return { notice: `Could not load the overlay for ${label}.`, failed: true };
   }
@@ -289,13 +295,16 @@ function selectDate(date) {
       const earlier = reference ? readMapDay(reference).catch(() => null) : null;
       const rasters = await current;
       if (signal.aborted) return;
-      const mask = cutoff === null ? null : await maskFor(rasters, cutoff);
-      const images = cutoff === null
-        ? Object.fromEntries(Object.entries(rasters).map(([key, { blob, hasData }]) => [key, hasData ? blob : null]))
-        : await filteredLayers(mask);
-      const overlay = reference ? await prepareOverlay(rasters, earlier, reference, cutoff, signal) : { notice };
+      const filtered = cutoff !== null;
+      const mask = filtered ? await maskFor(rasters, cutoff) : null;
       if (signal.aborted) return;
-      if (overlay.reference) images.extent = overlay.image;
+      const [extent, temperature, overlay] = await Promise.all([
+        filtered ? filteredExtentLayer(mask) : rasters.extent.hasData ? rasters.extent.blob : null,
+        !filtered || mask?.count ? renderTemperature(rasters.temperature, mask) : null,
+        reference ? prepareOverlay(rasters, earlier, reference, cutoff, signal) : { notice },
+      ]);
+      if (signal.aborted) return;
+      const images = { extent: overlay.reference ? overlay.image : extent, temperature };
       staged = Object.entries(maps).map(([key, map]) => stageMap(map, images[key], signal));
       await Promise.all(staged.map((stage) => stage.ready));
       if (signal.aborted) return;
@@ -311,10 +320,10 @@ function selectDate(date) {
             : `No ice detections with a temperature retrieval below ${threshold}.`
           : !blob ? "No archive imagery for this date."
             : !hasData ? (isIce ? "No ice detections visible." : "No temperature retrievals visible.")
-              : "";
+              : !isIce && !temperature ? "Temperature colors unavailable." : "";
         const message = isIce && overlay.notice ? overlay.notice : state;
         map.status.text(message);
-        map.svg.attr("aria-label", `${isIce ? "Sea ice extent" : "Ice-surface temperature"}, ${label}.${message ? ` ${message}` : ""}`);
+        map.svg.attr("aria-label", `${isIce ? "Sea ice extent" : "Ice surface temperature"}, ${label}.${message ? ` ${message}` : ""}`);
       });
       lookback.setLegend(date, overlay.reference);
       retry.hidden = !overlay.failed;

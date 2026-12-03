@@ -42,7 +42,7 @@ export async function iceMask(day, cutoff, palette) {
   return { width, height, cells, count, thermal };
 }
 
-function encodeRaster({ width, height }, colorAt) {
+function encodeRaster({ width, height }, colorAt, sourcePixels) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -55,7 +55,7 @@ function encodeRaster({ width, height }, colorAt) {
     pixels.data[offset] = color >> 16;
     pixels.data[offset + 1] = (color >> 8) & 255;
     pixels.data[offset + 2] = color & 255;
-    pixels.data[offset + 3] = 255;
+    pixels.data[offset + 3] = sourcePixels?.[offset + 3] ?? 255;
   }
   context.putImageData(pixels, 0, 0);
   return new Promise((resolve, reject) => {
@@ -63,13 +63,17 @@ function encodeRaster({ width, height }, colorAt) {
   });
 }
 
-export async function filteredLayers(mask) {
-  if (!mask?.count) return { extent: null, temperature: null };
-  const [extent, temperature] = await Promise.all([
-    encodeRaster(mask, (pixel) => mask.cells[pixel] ? selectedColor : null),
-    encodeRaster(mask, (pixel) => mask.cells[pixel] ? rgbAt(mask.thermal, pixel * 4) : null),
-  ]);
-  return { extent, temperature };
+export function filteredExtentLayer(mask) {
+  if (!mask?.count) return null;
+  return encodeRaster(mask, (pixel) => mask.cells[pixel] ? selectedColor : null);
+}
+
+export function temperatureLayer(raster, pixels, palette, cells) {
+  return encodeRaster(raster, (pixel) => {
+    const offset = pixel * 4;
+    if (!pixels[offset + 3] || (cells && !cells[pixel])) return null;
+    return palette.get(rgbAt(pixels, offset)) ?? null;
+  }, pixels);
 }
 
 export function comparisonLayer(selected, reference) {

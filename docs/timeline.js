@@ -213,7 +213,6 @@ export function createTimeline({ onDate, rows }) {
 
   function syncDate() {
     calendar.value = selectedDate();
-    window.dispatchEvent(new CustomEvent("arctic-date-change", { detail: selectedDate() }));
     previous.disabled = selectedIndex === 0;
     next.disabled = selectedIndex === daySpan;
     drawTimeline();
@@ -455,5 +454,5 @@ export function createTimeline({ onDate, rows }) {
     drawTimeline();
   }).observe(svg.node());
   syncDate();
-  return { selectedDate, selectDate };
+  return { selectedDate };
 }
