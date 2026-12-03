@@ -323,7 +323,7 @@ function selectDate(date) {
               : !isIce && !temperature ? "Temperature colors unavailable." : "";
         const message = isIce && overlay.notice ? overlay.notice : state;
         map.status.text(message);
-        map.svg.attr("aria-label", `${isIce ? "Sea ice extent" : "Ice surface temperature"}, ${label}.${message ? ` ${message}` : ""}`);
+        map.svg.attr("aria-label", `${isIce ? "Detected ice area" : "Ice surface temperature"}, ${label}.${message ? ` ${message}` : ""}`);
       });
       lookback.setLegend(date, overlay.reference);
       retry.hidden = !overlay.failed;

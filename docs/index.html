@@ -28,58 +28,56 @@
 
       <section aria-label="Daily Arctic sea ice explorer">
         <div class="timeline">
-          <div class="timeline-header">
-            <h2>Daily Arctic timeline</h2>
-            <div class="date-controls">
-              <button
-                id="previous-date"
-                type="button"
-                aria-label="Previous day"
-              >
-                ←
-              </button>
-              <label for="calendar-date">Date (UTC)</label>
-              <input
-                id="calendar-date"
-                type="date"
-                value="2024-09-15"
-                required
-              />
-              <button id="next-date" type="button" aria-label="Next day">
-                →
-              </button>
-            </div>
-          </div>
-          <p id="timeline-status" class="caption">
+          <p id="timeline-status" class="caption" role="status">
             Loading daily observations…
           </p>
-          <div
-            id="timeline-viewport"
-            class="timeline-panel"
-            tabindex="0"
-            role="group"
-            aria-label="Daily ice surface temperature timeline"
-            aria-describedby="timeline-hint"
-          >
-            <p class="caption">
-              Mean ice surface temperature · shaded 10th–90th percentiles
-            </p>
-            <div class="timeline-readout">
-              <span>—</span>
-              <strong>—</strong>
-              <span>—</span>
+          <div class="timeline-panel">
+            <div class="timeline-header">
+              <h2 id="timeline-title">Daily mean Arctic ice surface temperature</h2>
+              <div class="date-controls">
+                <button id="previous-date" type="button" aria-label="Previous day">
+                  ←
+                </button>
+                <label for="calendar-date">Date (UTC)</label>
+                <input
+                  id="calendar-date"
+                  type="date"
+                  value="2024-09-15"
+                  required
+                />
+                <button id="next-date" type="button" aria-label="Next day">
+                  →
+                </button>
+              </div>
             </div>
-            <svg id="temperature-timeline" aria-hidden="true"></svg>
-            <p id="timeline-hint" class="caption">
-              <span class="desktop-hint"
-                >Drag to scrub · Scroll sideways to pan · Ctrl/⌘ + scroll to
-                zoom · Arrow keys to step</span
-              >
-              <span class="touch-hint"
-                >Drag with one finger to scrub · Drag with two fingers to pan ·
-                Pinch to zoom</span
-              >
-            </p>
+            <div
+              id="timeline-viewport"
+              tabindex="0"
+              role="group"
+              aria-labelledby="timeline-title"
+              aria-describedby="timeline-hint"
+            >
+              <div class="timeline-readout">
+                <time>—</time>
+                <strong>—</strong>
+              </div>
+              <svg id="temperature-timeline" aria-hidden="true"></svg>
+              <div id="timeline-tooltip" class="timeline-tooltip" role="tooltip" hidden>
+                <strong></strong>
+                <span></span>
+                <span></span>
+              </div>
+              <p id="timeline-hint" class="caption">
+                <span class="desktop-hint"
+                  >Drag to scrub · Scroll sideways to pan · Ctrl/⌘ + scroll to
+                  zoom · Arrow keys to step</span
+                >
+                <span class="touch-hint"
+                  >Drag with one finger to scrub · Drag with two fingers to pan ·
+                  Pinch to zoom</span
+                >
+              </p>
+            </div>
           </div>
         </div>
 
@@ -143,7 +141,7 @@
                     i
                   </button>
                   <span id="earlier-year-help" class="filter-tooltip" role="tooltip">
-                    Compare sea ice extent on the selected date with the same
+                    Compare detected ice area on the selected date with the same
                     calendar day in an earlier year. Use Years back to choose
                     the comparison year.
                   </span>
@@ -170,7 +168,7 @@
         <div class="map-grid">
           <figure class="map-panel" id="extent">
             <figcaption>
-              <h3>Sea ice extent</h3>
+              <h3>Detected ice area</h3>
               <div class="map-caption-details">
                 <dl class="map-stat" aria-live="polite" aria-atomic="true">
                   <dt>
@@ -202,11 +200,11 @@
               class="polar-map"
               viewBox="0 0 700 700"
               role="img"
-              aria-label="Arctic sea ice extent"
+              aria-label="Detected Arctic ice area"
               aria-describedby="map-selection-hint"
               tabindex="0"
             ></svg>
-            <p class="layer-status" role="status">Loading sea ice extent…</p>
+            <p class="layer-status" role="status">Loading detected ice area…</p>
           </figure>
           <figure class="map-panel" id="temperature">
             <figcaption>
@@ -254,11 +252,10 @@
       </section>
 
       <section class="trends" aria-labelledby="trends-title">
-        <h2 id="trends-title">Long-term ice detections</h2>
+        <h2 id="trends-title">Ice detections over time (2002–2025)</h2>
         <div class="trend-grid">
           <div class="trend-panel">
             <h3>Detected area by year</h3>
-            <p class="caption">Median detected ice area, million km²</p>
             <svg
               id="month-trend"
               class="trend-chart"
@@ -272,10 +269,14 @@
               role="list"
               aria-label="Preview a month"
             ></div>
+            <p class="caption">Detected ice area, million km²</p>
             <div id="trend-tooltip" class="trend-tooltip" role="tooltip" hidden></div>
           </div>
           <div class="trend-panel">
-            <h3 id="heatmap-title">Difference from the monthly median</h3>
+            <div class="heatmap-header">
+              <h3 id="heatmap-title">Difference from the monthly median</h3>
+              <div class="heatmap-legend binned-legend"></div>
+            </div>
             <table
               id="season-heatmap"
               aria-labelledby="heatmap-title"
@@ -284,7 +285,6 @@
               <thead></thead>
               <tbody></tbody>
             </table>
-            <div class="heatmap-legend binned-legend"></div>
             <p id="heatmap-method" class="heatmap-method caption">
               How much higher or lower was the detected ice area than usual
               for that time of year? Values are in million km².

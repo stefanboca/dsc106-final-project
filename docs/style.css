@@ -91,10 +91,6 @@ input {
   line-height: 1.5;
   color: var(--muted);
 }
-#timeline-status {
-  min-height: 1.5em;
-  margin-top: 2px;
-}
 .timeline-panel {
   margin: 6px 0;
 }
@@ -377,7 +373,17 @@ a {
   r: 5;
 }
 .heatmap-method { margin-top: 12px; }
-.heatmap-legend { margin-top: 7px; }
+.heatmap-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.trend-panel .heatmap-header h3 {
+  flex: 1 0 min(100%, 11rem);
+  margin: 0;
+}
+.heatmap-legend { margin-inline-start: auto; }
 #season-heatmap .heatmap-cell.missing::before {
   background: repeating-linear-gradient(135deg, #e9eff0 0 3px, #bccdd1 3px 5px);
 }
@@ -837,7 +843,7 @@ main { overflow: visible; }
   padding: 0;
   border: 1px solid currentColor;
   border-radius: 50%;
-  background: #ffffff66;
+  background: #fff;
   color: #15215c;
   font-size: 0.875rem;
   font-weight: 600;
@@ -925,20 +931,27 @@ main { overflow: visible; }
 }
 .map-panel::after, .trend-panel::after, .timeline-panel::after { display: none; }
 .timeline-panel { padding: 22px 24px 12px; }
+.timeline-panel .timeline-header { gap: 8px 18px; margin-bottom: 4px; }
+#timeline-viewport { position: relative; }
+@supports selector(:has(*)) {
+  .timeline-panel:has(> #timeline-viewport:focus-visible) {
+    outline: 3px dashed #0026ff;
+    outline-offset: 5px;
+  }
+  #timeline-viewport:focus-visible { outline: none; }
+}
 .timeline-readout {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px 16px;
-  margin: 12px 0 14px;
+  gap: 4px 12px;
+  margin: 0 0 6px;
   color: #252737;
-  font-size: 0.82rem;
+  font-size: var(--type-body);
   font-variant-numeric: tabular-nums;
 }
-.timeline-readout strong { color: #0026ff; font-weight: 500; font-size: 1.8rem; letter-spacing: -0.04em; }
-.timeline-readout > span:last-child { justify-self: end; color: #515569; font-size: 0.75rem; }
-.timeline-readout.is-preview > span:first-child { text-decoration: underline dotted #0026ff; text-underline-offset: 5px; }
-.timeline-panel svg { height: 210px; }
+.timeline-readout strong { color: #0026ff; font-weight: 600; white-space: nowrap; }
+.timeline-panel svg { height: 180px; }
 .timeline-panel svg text { font-size: 11px; }
 .timeline-panel .temperature-mean { stroke-width: 2.3; }
 .timeline-panel .temperature-point { r: 1.5; }
@@ -1024,7 +1037,7 @@ main { overflow: visible; }
 }
 .month-key.is-muted { color: #515569; }
 .month-key.is-active { background: #08080810; }
-.trend-tooltip {
+.trend-tooltip, .timeline-tooltip {
   position: absolute;
   z-index: 1;
   width: max-content;
@@ -1039,12 +1052,10 @@ main { overflow: visible; }
   line-height: 1.4;
   pointer-events: none;
 }
+.timeline-tooltip > * { display: block; }
 #season-heatmap tr.is-hovered > th, #season-heatmap thead .is-hovered { color: #0026ff; font-weight: 700; }
 @media (max-width: 650px) {
   .timeline-panel { padding: 16px 10px 8px; }
-  .timeline-readout { grid-template-columns: auto 1fr; gap: 6px 12px; }
-  .timeline-readout > span:last-child { grid-column: 1 / -1; justify-self: start; }
-  .timeline-panel svg { height: 200px; }
   .trend-chart { height: 270px; }
   .map-panel { padding: 18px; }
 }
@@ -1070,7 +1081,6 @@ h2, h3 { font-weight: 500; letter-spacing: -0.025em; }
 .project-writeup h2 { text-transform: none; font-size: clamp(1.8rem, 2.7vw, 2.8rem); font-weight: 500; letter-spacing: -0.04em; }
 .map-panel h3, .trend-panel h3 { font-weight: 500; letter-spacing: -0.02em; font-size: 1.2rem; }
 .caption, .source-note { line-height: 1.65; letter-spacing: 0; }
-.timeline-readout strong { font-weight: 600; letter-spacing: -0.035em; }
 .timeline-readout, .map-slider output,
 #season-heatmap, .trend-axis, .date-controls input { font-variant-numeric: tabular-nums; }
 .date-controls label { text-transform: none; font-size: 0.75rem; }
@@ -1097,17 +1107,21 @@ body { font-size: var(--type-body); line-height: 1.45; }
 h1 { font-family: inherit; font-size: clamp(2.5rem, 5vw, 4.5rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; }
 h2, h3 { line-height: 1.25; }
 #timeline-hint { margin-top: 6px; }
-.timeline-header h2, .trends > h2, .project-writeup h2 { font-size: clamp(1.75rem, 3vw, 2.125rem); letter-spacing: -0.025em; font-weight: 600; }
-.map-panel h3, .trend-panel h3 { font-size: 1.25rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.015em; }
+.project-writeup h2 { font-size: clamp(1.75rem, 3vw, 2.125rem); letter-spacing: -0.025em; font-weight: 600; }
+.timeline-header h2, .map-panel h3, .trends > h2, .trend-panel h3 {
+  color: #080808;
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
 .caption, .source-note, .layer-status, .map-panel p, .comparison-legend,
 .map-controls { font-size: var(--type-subhead); line-height: 1.4; }
 .map-slider output { font-size: var(--type-footnote); }
 .date-controls label { font-size: var(--type-footnote); line-height: 1.4; }
 .date-controls input { font-size: var(--type-subhead); }
-.timeline-readout { font-size: var(--type-subhead); line-height: 1.4; }
-.timeline-readout strong { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; }
-.timeline-readout > span:last-child { font-size: var(--type-footnote); }
 .timeline-panel svg text, .trend-panel .trend-axis text { font-size: 12px; }
+.timeline-panel .timeline-date-axis text { font-size: 11px; font-variant-numeric: tabular-nums; }
 .binned-legend svg text { font-size: 12px; }
 #season-heatmap { font-size: var(--type-caption); }
 .project-writeup p { font-size: var(--type-body); line-height: 1.6; max-width: 68ch; }
@@ -1115,11 +1129,9 @@ h2, h3 { line-height: 1.25; }
 .map-panel figcaption { min-height: 88px; gap: 4px; }
 @media (max-width: 650px) {
   h1 { font-size: 2.5rem; letter-spacing: -0.03em; }
-  .timeline-header h2, .trends > h2, .project-writeup h2 { font-size: 1.75rem; }
+  .project-writeup h2 { font-size: 1.75rem; }
   .date-controls label { font-size: var(--type-caption); }
   .date-controls input { font-size: 0.875rem; max-width: 138px; }
-  #timeline-status { min-height: 2lh; }
-  .timeline-readout strong { font-size: clamp(1.125rem, 5vw, 1.75rem); }
   .map-slider { gap: 8px; }
   #timeline-hint { font-size: var(--type-footnote); }
 }

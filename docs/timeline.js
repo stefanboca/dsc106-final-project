@@ -6,26 +6,53 @@ const TOP = 12;
 const BASE = 139;
 const DETAIL_DAYS = 32;
 
+function buildDateLayers(first, last) {
+  const stop = d3.utcDay.offset(last);
+  const yearStarts = d3.utcYear.range(first, stop);
+  const monthStarts = d3.utcMonth.range(d3.utcMonth.floor(first), stop);
+  const halfMonths = monthStarts.flatMap((month) => [month, d3.utcDay.offset(month, 14)])
+    .filter((date) => date >= first && date <= last);
+  const mondays = d3.utcMonday.range(first, stop).filter((date) => {
+    const next = d3.bisectLeft(halfMonths, date);
+    return (next === 0 || date - halfMonths[next - 1] >= 4 * DAY)
+      && (next === halfMonths.length || halfMonths[next] - date >= 4 * DAY);
+  });
+  // Each finer layer keeps the calendar dates already present in the coarser one.
+  return [
+    ...[20, 10, 5].map((step) => d3.utcYear.every(step).range(first, stop)),
+    yearStarts.filter((date) => [0, 2].includes(date.getUTCFullYear() % 5)),
+    yearStarts,
+    ...[6, 3, 1].map((step) => d3.utcMonth.every(step).range(first, stop)),
+    halfMonths,
+    [...halfMonths, ...mondays].sort(d3.ascending),
+    d3.utcDay.range(first, stop),
+  ].map((dates) => ({
+    dates,
+    minDays: d3.min(dates.slice(1), (date, i) => (+date - dates[i]) / DAY) ?? Infinity,
+  }));
+}
+
 export function createTimeline({ onDate, rows }) {
   const calendar = document.querySelector("#calendar-date");
   const previous = document.querySelector("#previous-date");
   const next = document.querySelector("#next-date");
   const viewport = document.querySelector("#timeline-viewport");
-  const status = document.querySelector("#timeline-status");
   const svg = d3.select("#temperature-timeline");
   const readout = viewport.querySelector(".timeline-readout");
-  const [readoutDate, readoutValue, readoutRange] = readout.children;
+  const tooltip = document.querySelector("#timeline-tooltip");
+  const readoutDate = readout.querySelector("time");
+  const readoutValue = readout.querySelector("strong");
+  const [tooltipDate, tooltipMean, tooltipRange] = tooltip.children;
   const humanDate = d3.utcFormat("%b %-d, %Y");
-  function showReadout(index) {
-    const day = daily[index];
-    readoutDate.textContent = `${index === selectedIndex ? "Selected" : "Preview"} · ${humanDate(dateAt(index))}`;
+  function showReadout() {
+    const day = daily[selectedIndex];
+    readoutDate.textContent = humanDate(dateAt(selectedIndex));
     readoutValue.textContent = day ? `${day.mean.toFixed(1)} °C` : "No observation";
-    readoutRange.textContent = day ? `10th–90th: ${day.p10.toFixed(1)} to ${day.p90.toFixed(1)} °C` : "Temperature data unavailable";
-    readout.classList.toggle("is-preview", index !== selectedIndex);
   }
   let currentBand;
   const firstDay = new Date(calendar.min + "T00:00:00Z");
   const lastDay = new Date(calendar.max + "T00:00:00Z");
+  const dateLayers = buildDateLayers(firstDay, lastDay);
   const daySpan = d3.utcDay.count(firstDay, lastDay);
   const formatDate = d3.utcFormat("%Y-%m-%d");
   let selectedIndex = d3.utcDay.count(
@@ -66,7 +93,10 @@ export function createTimeline({ onDate, rows }) {
   const clip = svg.append("defs").append("clipPath").attr("id", clipId).append("rect");
   const grid = svg.append("g");
   const marks = svg.append("g").attr("clip-path", `url(#${clipId})`);
-  const axis = svg.append("g");
+  const axis = svg.append("g").attr("class", "timeline-date-axis").attr("font-family", "sans-serif");
+  const labelMeasure = axis.append("text").attr("visibility", "hidden");
+  const labelWidth = (date) => labelMeasure.text(humanDate(date)).node().getComputedTextLength();
+  let labelSpacing;
   const playhead = svg.append("g").attr("pointer-events", "none");
   playhead.attr("class", "timeline-playhead");
   const selectedDot = playhead.append("circle").attr("class", "selected-day-dot").attr("r", 5);
@@ -80,10 +110,43 @@ export function createTimeline({ onDate, rows }) {
   const hoverDot = hoverHead.append("circle").attr("r", 4);
 
   let previewX = null;
+  let tooltipIndex = null;
+  let tooltipDismissed = false;
+  let touchReadout = false;
+  let keyboardReadout = false;
   let frame = null;
   let renderedView;
   function dayIndexAtX(x) {
     return d3.utcDay.count(firstDay, d3.utcDay.round(timeScale.invert(x)));
+  }
+
+  function renderTooltip(index) {
+    const day = index === null ? null : daily[index];
+    if (index !== tooltipIndex) {
+      tooltipIndex = index;
+      tooltipDismissed = false;
+      tooltipDate.textContent = index === null ? "" : humanDate(dateAt(index));
+      tooltipMean.textContent = day ? `Mean · ${day.mean.toFixed(1)} °C` : "No observation";
+      tooltipRange.textContent = day
+        ? `Shaded range (10th–90th percentiles) · ${day.p10.toFixed(1)} to ${day.p90.toFixed(1)} °C`
+        : "";
+    }
+    tooltip.hidden = index === null || tooltipDismissed || index < viewStart || index > viewStart + visibleSpan();
+    if (tooltip.hidden) return;
+    const chart = svg.node();
+    const pointY = day ? currentBand(day.mean) : (TOP + BASE) / 2;
+    const anchor = new DOMPoint(timeScale(dateAt(index)), pointY).matrixTransform(chart.getScreenCTM());
+    const bounds = viewport.getBoundingClientRect();
+    const chartBounds = chart.getBoundingClientRect();
+    const originY = bounds.top + viewport.clientTop;
+    const x = anchor.x - bounds.left - viewport.clientLeft;
+    const y = anchor.y - originY;
+    const gap = 8;
+    const left = Math.max(gap, Math.min(viewport.clientWidth - tooltip.offsetWidth - gap, x - tooltip.offsetWidth / 2));
+    const above = y - tooltip.offsetHeight - gap;
+    const top = above >= chartBounds.top - originY ? above : y + gap;
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${Math.min(top, chartBounds.bottom - originY - tooltip.offsetHeight - gap)}px`;
   }
 
   function renderPreview() {
@@ -94,7 +157,7 @@ export function createTimeline({ onDate, rows }) {
     const index = inPlot
       ? Math.max(0, Math.min(daySpan, dayIndexAtX(previewX)))
       : selectedIndex;
-    showReadout(index);
+    renderTooltip(inPlot || touchReadout || keyboardReadout ? index : null);
     if (index === selectedIndex) {
       hoverHead.attr("display", "none");
       return;
@@ -161,9 +224,27 @@ export function createTimeline({ onDate, rows }) {
       .data(markedDays, (d) => d.index).join("circle")
       .attr("class", "temperature-point").attr("fill", "#245668")
       .attr("r", Math.min(2, Math.max(0.7, pixelsPerDay / 4)))
-      .attr("cx", x).attr("cy", (d) => y(d.mean))
-      .selectAll("title").data((d) => [d]).join("title")
-      .text(({ date, mean, p10, p90 }) => `${formatDate(date)} · ${mean.toFixed(1)} °C mean · 10th–90th ${p10.toFixed(1)} to ${p90.toFixed(1)} °C`);
+      .attr("cx", x).attr("cy", (d) => y(d.mean));
+  }
+
+  function renderDateAxis(first, last) {
+    labelSpacing ??= d3.max(d3.range(12), (month) =>
+      labelWidth(new Date(Date.UTC(2000, month, 28))),
+    ) + 10;
+    let dates = dateLayers[0].dates;
+    for (const layer of dateLayers) {
+      if (layer.minDays * pixelsPerDay < labelSpacing) break;
+      dates = layer.dates;
+    }
+    const start = d3.bisectLeft(dates, dateAt(first));
+    const end = d3.bisectRight(dates, dateAt(last));
+    const ticks = dates.slice(start, end)
+      .filter((date) => timeScale(date) + labelWidth(date) <= timelineWidth);
+    labelMeasure.text("");
+    axis.attr("transform", `translate(0,${BASE + 7})`).call(
+      d3.axisBottom(timeScale).tickValues(ticks).tickFormat(humanDate).tickSize(4).offset(0),
+    );
+    axis.selectAll(".tick text").attr("text-anchor", "start");
   }
 
   function renderTimeline() {
@@ -176,26 +257,12 @@ export function createTimeline({ onDate, rows }) {
     ]);
     currentBand = band;
     const x = (d) => timeScale(d.date);
-    const span = visibleSpan();
-    const formatTick = d3.utcFormat(span > 730 ? "%Y" : span > 120 ? "%b %Y" : "%b %d");
-
     svg.attr("viewBox", `0 0 ${timelineWidth} ${HEIGHT}`);
     clip.attr("x", timelineMargin.left).attr("y", TOP - 1)
       .attr("width", plotWidth()).attr("height", BASE - TOP + 2);
     renderGrid(band);
     renderBand(days, x, band);
-    axis.attr("transform", `translate(0,${BASE + 7})`).call(
-      d3.axisBottom(timeScale).ticks(Math.max(2, Math.floor(plotWidth() / 68)))
-        .tickFormat(formatTick).tickSize(4),
-    );
-
-    const formatRange = d3.utcFormat("%b %-d, %Y");
-    const detail = days.some(Boolean)
-      ? "Gaps indicate dates without temperature observations."
-      : "No temperature observations in this range.";
-    const firstLabel = formatRange(dateAt(first));
-    const lastLabel = formatRange(dateAt(last));
-    status.textContent = `${first >= last ? firstLabel : `${firstLabel} – ${lastLabel}`}. ${detail}`;
+    renderDateAxis(first, last);
   }
 
   function selectDay(index, { reveal = true } = {}) {
@@ -213,8 +280,10 @@ export function createTimeline({ onDate, rows }) {
 
   function syncDate() {
     calendar.value = selectedDate();
+    readoutDate.dateTime = calendar.value;
     previous.disabled = selectedIndex === 0;
     next.disabled = selectedIndex === daySpan;
+    showReadout();
     drawTimeline();
   }
 
@@ -324,6 +393,7 @@ export function createTimeline({ onDate, rows }) {
         !touchSession.hadMultiple &&
         touchSession.eligible
       ) {
+        touchReadout = true;
         scrubAtX(d3.pointer(event, event.currentTarget)[0]);
       }
       timelineTouches.delete(event.pointerId);
@@ -337,6 +407,8 @@ export function createTimeline({ onDate, rows }) {
     .on("pointerdown", (event) => {
       if (event.button !== 0) return;
       const [x, y] = d3.pointer(event, event.currentTarget);
+      keyboardReadout = false;
+      touchReadout = false;
       if (event.pointerType === "touch") {
         event.preventDefault();
         if (!timelineTouches.size)
@@ -384,6 +456,8 @@ export function createTimeline({ onDate, rows }) {
           }
         }
       } else if (event.pointerType !== "touch") {
+        keyboardReadout = false;
+        touchReadout = false;
         previewX = x;
         if (event.pointerId === scrubPointer) scrubAtX(x);
         else drawTimeline();
@@ -394,6 +468,21 @@ export function createTimeline({ onDate, rows }) {
       previewX = null;
       drawTimeline();
     });
+  viewport.addEventListener("focus", () => {
+    keyboardReadout = scrubPointer === null && !timelineTouches.size && viewport.matches(":focus-visible");
+    drawTimeline();
+  });
+  viewport.addEventListener("blur", () => {
+    touchReadout = false;
+    keyboardReadout = false;
+    drawTimeline();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !tooltip.hidden) {
+      tooltipDismissed = true;
+      tooltip.hidden = true;
+    }
+  });
   window.addEventListener("blur", () => {
     clearTimeout(touchCommit);
     touchCommit = null;
@@ -402,6 +491,8 @@ export function createTimeline({ onDate, rows }) {
     touchGesture = null;
     scrubPointer = null;
     previewX = null;
+    touchReadout = false;
+    keyboardReadout = false;
     drawTimeline();
   });
 
@@ -424,6 +515,7 @@ export function createTimeline({ onDate, rows }) {
       return;
     const step = event.shiftKey ? 7 : 1;
     event.preventDefault();
+    keyboardReadout = true;
     selectDay(selectedIndex + (event.key === "ArrowRight" ? step : -step));
   }
   viewport.addEventListener("keydown", stepDateWithArrow);
@@ -441,7 +533,10 @@ export function createTimeline({ onDate, rows }) {
       event.preventDefault();
       viewStart += visibleSpan() * (event.key === "PageDown" ? 0.8 : -0.8);
       drawTimeline();
+    } else {
+      return;
     }
+    keyboardReadout = true;
   });
 
   new ResizeObserver(([entry]) => {
@@ -453,6 +548,7 @@ export function createTimeline({ onDate, rows }) {
     viewStart = center - span / 2;
     drawTimeline();
   }).observe(svg.node());
+  document.querySelector("#timeline-status").hidden = true;
   syncDate();
   return { selectedDate };
 }

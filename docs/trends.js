@@ -73,46 +73,65 @@ export function createTrends(archive) {
   let focus = null;
   let active = null;
   let returnTimer = null;
-  let monthSwitchTimer = null;
+  let monthSwitch = null;
   const trend = drawMonthTrend(rows, svg, left, {
-    setPointer, setFocus, lockedPointMonth, releasePoint, delayReturn,
+    setPointer, setFocus, lockedPointMonth, releasePoint, releaseLegend,
   });
   const heatmap = drawHeatmap(rows, setPointer, setFocus);
 
   function setPointer(preview) {
     clearTimeout(returnTimer);
-    clearTimeout(monthSwitchTimer);
+    clearTimeout(monthSwitch?.timer);
     returnTimer = null;
-    monthSwitchTimer = null;
+    monthSwitch = null;
     pointer = preview;
     updatePreview();
   }
 
   function setFocus(preview) {
     focus = preview;
-    if (focus && returnTimer !== null) setPointer(null);
+    if (focus && (returnTimer !== null || monthSwitch !== null)) setPointer(null);
     else updatePreview();
   }
 
-  function delayReturn(delay) {
-    if (!pointer || returnTimer !== null) return;
-    returnTimer = setTimeout(() => setPointer(null), delay);
+  function delayReturn(delay, keepPreview) {
+    returnTimer = setTimeout(() => {
+      returnTimer = null;
+      if (keepPreview?.()) return;
+      pointer = null;
+      updatePreview();
+    }, delay);
   }
 
   function lockedPointMonth() {
-    if (pointer?.fromPoint && (pointer.cell || monthSwitchTimer !== null)) return pointer.month;
-    return null;
+    if (pointer?.fromLegend || pointer?.fromPoint) return pointer.month;
+    return monthSwitch?.month ?? null;
+  }
+
+  function delayMonthSwitch(month, onMonthUnlock) {
+    const timer = setTimeout(() => {
+      monthSwitch = null;
+      onMonthUnlock();
+    }, 1000);
+    monthSwitch = { month, timer };
   }
 
   function releasePoint(onMonthUnlock) {
-    if (!pointer?.fromPoint || !pointer.cell) return;
+    if (!pointer?.fromPoint) return;
     const { month } = pointer;
-    setPointer({ month, fromPoint: true });
+    setPointer({ month });
     delayReturn(2000);
-    monthSwitchTimer = setTimeout(() => {
-      monthSwitchTimer = null;
-      onMonthUnlock();
-    }, 1000);
+    delayMonthSwitch(month, onMonthUnlock);
+  }
+
+  function releaseLegend(resumePointHover, pointerInChart) {
+    if (!pointer?.fromLegend) return;
+    const { month } = pointer;
+    setPointer({ month });
+    delayReturn(800, pointerInChart);
+    delayMonthSwitch(month, () => {
+      if (!resumePointHover() && pointer) setPointer(null);
+    });
   }
 
   function updatePreview() {
@@ -140,7 +159,7 @@ export function createTrends(archive) {
 }
 
 function drawMonthTrend(rows, svg, left, {
-  setPointer, setFocus, lockedPointMonth, releasePoint, delayReturn,
+  setPointer, setFocus, lockedPointMonth, releasePoint, releaseLegend,
 }) {
   const top = 12;
   const hitRadius = 11;
@@ -206,9 +225,9 @@ function drawMonthTrend(rows, svg, left, {
   legendGroup.on("pointerover", (event) => {
     if (event.pointerType === "touch") return;
     const key = event.target.closest(".month-key");
-    if (key) setPointer({ month: +key.dataset.month });
+    if (key) setPointer({ month: +key.dataset.month, fromLegend: true });
   }).on("pointerleave", (event) => {
-    if (event.pointerType !== "touch") delayReturn(800);
+    if (event.pointerType !== "touch") releaseLegend(resumePointHover, () => pointerPosition !== null);
   });
 
   svg.on("pointermove", (event) => {
@@ -260,10 +279,14 @@ function drawMonthTrend(rows, svg, left, {
 
   function leavePoint() {
     hitPoint = null;
-    releasePoint(() => {
-      const point = nearestPoint();
-      if (point) previewPoint(point);
-    });
+    releasePoint(resumePointHover);
+  }
+
+  function resumePointHover() {
+    const point = nearestPoint();
+    if (!point) return false;
+    previewPoint(point);
+    return true;
   }
 
   function preview(state) {
