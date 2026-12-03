@@ -95,11 +95,6 @@ input {
   min-height: 1.5em;
   margin-top: 2px;
 }
-#selected-summary {
-  min-height: 1.5em;
-  margin: 0 0 9px;
-  font-weight: 600;
-}
 .timeline-panel {
   margin: 6px 0;
 }
@@ -570,7 +565,6 @@ h2, h3 { font-weight: 800; letter-spacing: -0.035em; }
 h2 { font-size: 1.5rem; }
 .timeline { padding: 28px 0 24px; }
 .timeline-header { align-items: center; gap: 20px; }
-.timeline-header h3 { font-size: clamp(1.3rem, 2.3vw, 2.1rem); }
 .date-controls { gap: 0; border: 3px solid #080808; box-shadow: 5px 5px 0 #080808; background: var(--yellow); }
 button, input, select { border-radius: 0; border: 2px solid #080808; background: var(--yellow); color: #080808; min-height: 44px; }
 button { font-weight: 800; }
@@ -582,7 +576,7 @@ button:not(:disabled):hover { background: #080808; color: var(--yellow); }
 :focus-visible { outline: 3px dashed #080808; outline-offset: 5px; }
 .caption { font-size: 0.77rem; line-height: 1.6; color: #292700; }
 #timeline-status { margin-top: 18px; }
-.timeline-panel { border: 3px solid #080808; padding: 14px 16px 4px; margin: 14px 0; background: #ffe640; }
+.timeline-panel { border: 3px solid #080808; padding: 14px 16px 4px; margin: 14px 0 0; background: #ffe640; }
 .timeline-panel > .caption { font-weight: 700; }
 .timeline-panel svg { height: 175px; }
 .timeline-panel svg .domain, .timeline-panel svg .tick line { stroke: #080808; }
@@ -592,14 +586,12 @@ button:not(:disabled):hover { background: #080808; color: var(--yellow); }
 .temperature-point { fill: #080808; }
 .temperature-spread { stroke: #080808; }
 svg text { font-family: Arial, Helvetica, sans-serif; }
-#selected-date { font-size: clamp(1.8rem, 3.5vw, 3.4rem); font-weight: 900; letter-spacing: -0.065em; }
 .map-toolbar { background: #080808; color: var(--yellow); padding: 20px 24px; margin-bottom: 24px; }
 .map-controls { gap: 20px 36px; font-size: 0.85rem; }
 .map-slider { gap: 10px; }
 .map-slider input { accent-color: var(--yellow); }
 .map-slider output { color: var(--yellow); font-weight: 800; }
 .map-slider input[type="range"] { width: 140px; }
-#selected-summary { color: var(--yellow); margin: 14px 0 0; min-height: 0; }
 .map-grid { gap: 24px; }
 .map-panel { border: 3px solid #080808; background: #ffd700; padding: 20px; box-shadow: 7px 7px 0 #080808; }
 .map-panel figcaption { min-height: 80px; gap: 12px; }
@@ -607,6 +599,7 @@ svg text { font-family: Arial, Helvetica, sans-serif; }
 .map-panel p, .comparison-legend { color: #292700; }
 .polar-map { border-radius: 50%; border: 2px solid #080808; }
 .layer-status { margin-top: 18px; line-height: 1.6; }
+.layer-status:empty { margin: 0; height: 0; min-height: 0; }
 #map-selection-hint { margin-top: 20px; font-weight: 700; }
 .source-note { padding: 18px 0 28px; margin: 0; font-size: 0.77rem; line-height: 1.8; }
 a { color: #080808; font-weight: 700; text-decoration-thickness: 1.5px; }
@@ -642,7 +635,6 @@ a { color: #080808; font-weight: 700; text-decoration-thickness: 1.5px; }
   .intro { padding: 30px 0; border-bottom-width: 6px; }
   h1 { font-size: clamp(3.1rem,12.5vw,5rem); }
   .timeline { padding-top: 24px; }
-  .timeline-header h3 { font-size: 1.45rem; }
   .date-controls { width: 100%; justify-content: space-between; }
   .date-controls button { min-width: 44px; min-height: 48px; }
   .date-controls input { max-width: 144px; min-width: 0; padding: 4px; font-size: 0.8rem; }
@@ -674,7 +666,6 @@ h1 span { display: inline; }
 h1 em { background: transparent; color: #080808; padding: 0; margin: 0; transform: none; font-style: normal; }
 h2, h3 { font-weight: 400; letter-spacing: -0.025em; }
 .timeline { padding: 32px 0 16px; }
-.timeline-header h3 { font-size: 1.6rem; }
 .date-controls { border: 0; box-shadow: none; gap: 12px; }
 .date-controls button { border: 1px solid #080808; border-radius: 50%; min-width: 48px; min-height: 48px; background: transparent; color: #080808; font-size: 1.3rem; font-weight: 400; }
 .date-controls label { font-weight: 400; padding: 0; }
@@ -684,10 +675,9 @@ button, input, select { font-weight: 400; border-width: 1px; }
 .timeline-panel { border: 1px solid #080808; background: transparent; padding: 16px 18px 4px; }
 .timeline-panel > .caption { font-weight: 400; }
 .caption { color: #292929; }
-#selected-date { font-size: clamp(1.8rem,3vw,3rem); font-weight: 400; letter-spacing: -0.045em; }
 .map-toolbar { background: transparent; color: #080808; padding: 20px 0; border-top: 1px solid #080808; border-bottom: 1px solid #080808; }
 .map-slider input { accent-color: #080808; }
-.map-slider output, #selected-summary { color: #080808; font-weight: 400; }
+.map-slider output { color: #080808; font-weight: 400; }
 .map-grid { gap: 32px; }
 .map-panel { border-width: 1px; box-shadow: none; padding: 22px; background: transparent; }
 .map-panel h3 { font-size: 1.3rem; }
@@ -884,7 +874,8 @@ main { overflow: visible; }
   background: rgba(255,239,137,0.5);
   border: 1px solid #ffffffaa;
   border-radius: 22px;
-  padding: 20px 24px;
+  padding: 20px 24px 10px;
+  margin-bottom: 16px;
   box-shadow: inset 0 1px 1px #ffffffbb, 0 10px 28px #7b5e0014;
   backdrop-filter: blur(22px) saturate(140%);
   -webkit-backdrop-filter: blur(22px) saturate(140%);
@@ -914,7 +905,7 @@ main { overflow: visible; }
 @media (max-width: 650px) {
   .date-controls { padding: 7px; box-shadow: inset 0 1px 1px #fff, 0 8px 22px #7b5e001c; }
   .timeline-panel { padding: 16px 8px 5px; border-radius: 20px; box-shadow: inset 0 1px 1px #fff, 0 12px 28px #7b5e001c; }
-  .map-toolbar { padding: 20px 18px; border-radius: 20px; }
+  .map-toolbar { padding-inline: 18px; border-radius: 20px; }
   .map-panel, .trend-panel { padding: 20px; border-radius: 24px; box-shadow: inset 0 1px 1px #fff, 0 12px 28px #7b5e0020; }
 }
 
@@ -978,19 +969,66 @@ main { overflow: visible; }
 .map-panel { padding: 22px; box-shadow: inset 0 1px 1px #fff, 0 12px 28px #7b5e0019; }
 .map-panel figcaption { min-height: 82px; }
 .map-panel h3 { border-bottom: 0; padding-bottom: 0; font-weight: 500; }
-.polar-map { box-shadow: none; }
-#selected-summary {
-  display: grid;
-  border-top: 1px solid #0808081a;
-  padding-top: 12px;
-  font-size: 0.86rem;
-  color: #0026ff;
+@media (width > 650px) {
+  .map-panel {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
 }
-#selected-summary > span { grid-area: 1 / 1; }
-/* Keep the summary's layout while the status is visible. */
-#map-status:not(:empty) + #map-summary { visibility: hidden; }
-@media (max-width: 440px) {
-  #selected-summary { grid-template-rows: minmax(2lh, auto); }
+.polar-map { box-shadow: none; }
+#map-status {
+  margin-top: 6px;
+  min-height: 1lh;
+}
+@media (min-width: 1280px) {
+  .map-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(13rem, 1fr);
+    align-items: center;
+    gap: 0 24px;
+    padding-block: 16px;
+  }
+  #map-status { margin-top: 0; }
+  #retry-map { grid-column: 2; justify-self: start; }
+}
+.map-caption-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.map-stat {
+  margin: 0;
+  color: #15215c;
+  translate: 0 4px;
+}
+@media (min-width: 1280px) {
+  .map-stat { translate: 0 8px; }
+}
+.map-stat dt {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.map-stat dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0;
+}
+.map-stat strong {
+  color: #0026ff;
+  font-size: clamp(1.5rem, 2.5vw, 1.875rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+.map-stat-unit {
+  font-size: 0.9375rem;
 }
 .trend-chart { height: 300px; }
 .trend-panel .trend-axis text { font-size: 11px; }
@@ -1063,21 +1101,18 @@ h1 {
   text-transform: none;
 }
 h2, h3 { font-weight: 500; letter-spacing: -0.025em; }
-.timeline-header h3 { font-size: 1.4rem; font-weight: 500; }
-#selected-date { font-size: clamp(1.8rem, 3vw, 3rem); font-weight: 500; letter-spacing: -0.045em; }
 .trends > h2 { text-transform: none; font-size: clamp(2rem, 3.7vw, 3.7rem); font-weight: 500; letter-spacing: -0.045em; }
 .project-writeup h2 { text-transform: none; font-size: clamp(1.8rem, 2.7vw, 2.8rem); font-weight: 500; letter-spacing: -0.04em; }
 .map-panel h3, .trend-panel h3 { font-weight: 500; letter-spacing: -0.02em; font-size: 1.2rem; }
 .caption, .source-note { line-height: 1.65; letter-spacing: 0; }
 .timeline-readout strong { font-weight: 600; letter-spacing: -0.035em; }
-.timeline-readout, .map-slider output, #selected-summary,
+.timeline-readout, .map-slider output,
 #season-heatmap, .trend-axis, .date-controls input { font-variant-numeric: tabular-nums; }
 .date-controls label { text-transform: none; font-size: 0.75rem; }
 .date-controls input { font-size: 0.84rem; }
 .project-writeup p { font-size: 0.96rem; line-height: 1.8; }
 @media (max-width: 650px) {
   h1 { font-size: clamp(2.6rem, 10.5vw, 4rem); }
-  .timeline-header h3 { font-size: 1.3rem; }
   .trends > h2 { font-size: 2.3rem; }
   .date-controls label { font-size: 0.65rem; }
   .date-controls input { font-size: 0.77rem; }
@@ -1096,10 +1131,8 @@ h2, h3 { font-weight: 500; letter-spacing: -0.025em; }
 body { font-size: var(--type-body); line-height: 1.45; }
 h1 { font-family: inherit; font-size: clamp(2.5rem, 5vw, 4.5rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; }
 h2, h3 { line-height: 1.25; }
-.timeline-header h3 { font-size: 1.375rem; font-weight: 600; letter-spacing: -0.02em; }
-#selected-date { font-size: clamp(1.75rem, 2.7vw, 2.125rem); letter-spacing: -0.025em; font-weight: 600; margin-bottom: 12px; }
 #timeline-hint { margin-top: 6px; }
-.trends > h2, .project-writeup h2 { font-size: clamp(1.75rem, 3vw, 2.125rem); letter-spacing: -0.025em; font-weight: 600; }
+.timeline-header h2, .trends > h2, .project-writeup h2 { font-size: clamp(1.75rem, 3vw, 2.125rem); letter-spacing: -0.025em; font-weight: 600; }
 .map-panel h3, .trend-panel h3 { font-size: 1.25rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.015em; }
 .caption, .source-note, .layer-status, .map-panel p, .comparison-legend,
 .trend-method, .trend-panel label, .trend-panel select { font-size: var(--type-footnote); line-height: 1.5; }
@@ -1110,18 +1143,17 @@ h2, h3 { line-height: 1.25; }
 .timeline-readout { font-size: var(--type-subhead); line-height: 1.4; }
 .timeline-readout strong { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; }
 .timeline-readout > span:last-child { font-size: var(--type-footnote); }
-#selected-summary, #month-trend-detail, #heatmap-detail { font-size: var(--type-footnote); line-height: 1.5; }
+#month-trend-detail, #heatmap-detail { font-size: var(--type-footnote); line-height: 1.5; }
 .timeline-panel svg text, .trend-panel .trend-axis text { font-size: 12px; }
 .temperature-legend svg text { font-size: 12px; }
 .month-key { font-size: var(--type-footnote); }
 #season-heatmap, #heatmap-labels { font-size: var(--type-caption); }
 .project-writeup p { font-size: var(--type-body); line-height: 1.6; max-width: 68ch; }
 .date-controls { flex-wrap: wrap; }
-.map-panel figcaption { min-height: 88px; }
+.map-panel figcaption { min-height: 88px; gap: 4px; }
 @media (max-width: 650px) {
   h1 { font-size: 2.5rem; letter-spacing: -0.03em; }
-  .timeline-header h3 { font-size: 1.375rem; }
-  .trends > h2, .project-writeup h2 { font-size: 1.75rem; }
+  .timeline-header h2, .trends > h2, .project-writeup h2 { font-size: 1.75rem; }
   .date-controls label { font-size: var(--type-caption); }
   .date-controls input { font-size: 0.875rem; max-width: 138px; }
   #timeline-status { min-height: 2lh; }

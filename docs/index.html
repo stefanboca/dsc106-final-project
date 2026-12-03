@@ -28,9 +28,8 @@
 
       <section aria-label="Daily Arctic sea ice explorer">
         <div class="timeline">
-          <h2 id="selected-date">September 15, 2024</h2>
           <div class="timeline-header">
-            <h3>Daily Arctic timeline</h3>
+            <h2>Daily Arctic timeline</h2>
             <div class="date-controls">
               <button
                 id="previous-date"
@@ -73,8 +72,8 @@
             <svg id="temperature-timeline" aria-hidden="true"></svg>
             <p id="timeline-hint" class="caption">
               <span class="desktop-hint"
-                >Drag to scrub · Scroll sideways to pan · Ctrl/⌘ + scroll to zoom
-                · Arrow keys to step</span
+                >Drag to scrub · Scroll sideways to pan · Ctrl/⌘ + scroll to
+                zoom · Arrow keys to step</span
               >
               <span class="touch-hint"
                 >Drag with one finger to scrub · Drag with two fingers to pan ·
@@ -127,32 +126,39 @@
               </div>
             </div>
           </div>
-          <p id="selected-summary" class="caption">
-            <span id="map-status" role="status">Loading maps…</span>
-            <span id="map-summary" aria-live="polite"></span>
-          </p>
+          <p id="map-status" class="caption" role="status">Loading maps…</p>
           <button id="retry-map" type="button" hidden>Retry data</button>
         </div>
         <div class="map-grid">
           <figure class="map-panel" id="extent">
             <figcaption>
               <h3>Sea ice extent</h3>
-              <p id="extent-legend">
-                <span class="swatch ice"></span> Ice detected
-              </p>
-              <ul id="overlay-legend" class="comparison-legend" hidden>
-                <li>
-                  <span class="swatch ice"></span>
-                  <span id="selected-year-label">Selected year</span>
-                </li>
-                <li>
-                  <span class="swatch comparison-ice"></span>
-                  <span id="comparison-year-label">Earlier year</span>
-                </li>
-                <li>
-                  <span class="swatch shared-ice"></span> Detected in both
-                </li>
-              </ul>
+              <div class="map-caption-details">
+                <dl class="map-stat" aria-live="polite" aria-atomic="true">
+                  <dt>
+                    Detected area · <span class="map-stat-scope">Full map</span>
+                  </dt>
+                  <dd id="ice-area-stat">
+                    <strong>—</strong> <span class="map-stat-unit"></span>
+                  </dd>
+                </dl>
+                <p id="extent-legend">
+                  <span class="swatch ice"></span> Ice detected
+                </p>
+                <ul id="overlay-legend" class="comparison-legend" hidden>
+                  <li>
+                    <span class="swatch ice"></span>
+                    <span id="selected-year-label">Selected year</span>
+                  </li>
+                  <li>
+                    <span class="swatch comparison-ice"></span>
+                    <span id="comparison-year-label">Earlier year</span>
+                  </li>
+                  <li>
+                    <span class="swatch shared-ice"></span> Detected in both
+                  </li>
+                </ul>
+              </div>
             </figcaption>
             <svg
               class="polar-map"
@@ -167,10 +173,21 @@
           <figure class="map-panel" id="temperature">
             <figcaption>
               <h3>Ice-surface temperature</h3>
-              <div
-                class="temperature-legend"
-                aria-label="NASA temperature scale in degrees Celsius"
-              ></div>
+              <div class="map-caption-details">
+                <dl class="map-stat" aria-live="polite" aria-atomic="true">
+                  <dt>
+                    Mean temperature ·
+                    <span class="map-stat-scope">Full map</span>
+                  </dt>
+                  <dd id="ice-temperature-stat">
+                    <strong>—</strong> <span class="map-stat-unit"></span>
+                  </dd>
+                </dl>
+                <div
+                  class="temperature-legend"
+                  aria-label="NASA temperature scale in degrees Celsius"
+                ></div>
+              </div>
             </figcaption>
             <svg
               class="polar-map"
@@ -197,7 +214,6 @@
           >
           imagery via
           <a href="https://nasa-gibs.github.io/gibs-api-docs/">NASA GIBS</a>.
-          Daytime observations, North of 60° N. Coastlines from Natural Earth.
         </p>
         <noscript>Enable JavaScript to use the timeline and maps.</noscript>
       </section>

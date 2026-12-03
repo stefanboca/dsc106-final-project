@@ -13,7 +13,6 @@ const d3 = window.d3;
 const mapSize = 700;
 const center = mapSize / 2;
 const mapRadius = center * southRadius / bounds;
-const selectedDateHeading = document.querySelector("#selected-date");
 const timelineStatus = document.querySelector("#timeline-status");
 const retry = document.querySelector("#retry-map");
 const bundledMaps = loadBundledMaps();
@@ -272,7 +271,6 @@ function selectDate(date) {
   mapRequest = controller;
   const day = asDate(date);
   const label = prettyDate(day);
-  selectedDateHeading.textContent = label;
   if (displayedDate) {
     mapStatus.textContent = "";
     loadingTimer = setTimeout(() => {
@@ -313,10 +311,10 @@ function selectDate(date) {
             : `No ice detections with a temperature retrieval below ${threshold}.`
           : !blob ? "No archive imagery for this date."
             : !hasData ? (isIce ? "No ice detections visible." : "No temperature retrievals visible.")
-              : (isIce ? "Observed ice is shown in coral." : "Retrievals can extend beyond the ice detected in the extent map.");
+              : "";
         const message = isIce && overlay.notice ? overlay.notice : state;
         map.status.text(message);
-        map.svg.attr("aria-label", `${isIce ? "Sea ice extent" : "Ice-surface temperature"}, ${label}. ${message}`);
+        map.svg.attr("aria-label", `${isIce ? "Sea ice extent" : "Ice-surface temperature"}, ${label}.${message ? ` ${message}` : ""}`);
       });
       lookback.setLegend(date, overlay.reference);
       retry.hidden = !overlay.failed;

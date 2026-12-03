@@ -6,7 +6,9 @@ const areaFormat = d3.format(".2f");
 const kmFormat = d3.format(",.0f");
 
 export function createMapSummary({ size, maskFor, filterPalette }) {
-  const output = document.querySelector("#map-summary");
+  const scopeLabels = document.querySelectorAll(".map-stat-scope");
+  const areaStat = document.querySelector("#ice-area-stat");
+  const temperatureStat = document.querySelector("#ice-temperature-stat");
   let region;
   let day;
   let frame;
@@ -33,17 +35,25 @@ export function createMapSummary({ size, maskFor, filterPalette }) {
           if (pixels) ({ area, mean } = summarize(pixels, selection, size));
         } catch {
           if (current !== revision) return;
-          output.textContent = `${scope} · Summary unavailable`;
+          showStats(scope, undefined, undefined, "Unavailable");
           return;
         }
       }
 
-      const detection = !Number.isFinite(area) ? "No ice-area summary"
-        : area < 0.01 ? `${kmFormat(area * 1e6)} km² detected`
-          : `${areaFormat(area)} million km² detected`;
-      const temperature = Number.isFinite(mean) ? `${meanFormat(mean)} °C mean` : "No temperature summary";
-      output.textContent = `${scope} · ${detection} · ${temperature}`;
+      showStats(scope, area, mean);
     });
+  }
+
+  function showStats(scope, area, mean, missing = "No data") {
+    for (const label of scopeLabels) {
+      if (label.textContent !== scope) label.textContent = scope;
+    }
+    if (!Number.isFinite(area)) setStat(areaStat, "—", missing);
+    else if (area < 0.01) setStat(areaStat, kmFormat(area * 1e6), "km²");
+    else setStat(areaStat, areaFormat(area), "million km²");
+
+    if (Number.isFinite(mean)) setStat(temperatureStat, meanFormat(mean), "°C");
+    else setStat(temperatureStat, "—", missing);
   }
 
   async function prepare(dayRasters, cutoff) {
@@ -68,6 +78,13 @@ export function createMapSummary({ size, maskFor, filterPalette }) {
       redraw();
     },
   };
+}
+
+function setStat(stat, value, unit) {
+  const number = stat.querySelector("strong");
+  const unitLabel = stat.querySelector(".map-stat-unit");
+  if (number.textContent !== value) number.textContent = value;
+  if (unitLabel.textContent !== unit) unitLabel.textContent = unit;
 }
 
 function summarize({ mask, palette, temperatures }, region, size) {
